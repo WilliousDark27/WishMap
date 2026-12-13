@@ -12,4 +12,8 @@ urlpatterns = [
     path("maps/create/", views.create_map_view, name="create_map"),
     path("maps/<int:map_id>/", views.map_editor_view, name="map_editor"),
     path("maps/<int:map_id>/delete/", views.delete_map_view, name="delete_map"),
+
+    path("maps/<int:map_id>/cards/create/", views.create_card_view, name="create_card"),
+    path("cards/<int:card_id>/transform/", views.transform_card_view, name="transform_card"),
+    path("cards/<int:card_id>/delete/", views.delete_card_view, name="delete_card"),
 ]

@@ -1,7 +1,7 @@
 from django import forms
 from django.contrib.auth import get_user_model
 from django.db import models
-from .models import WishMap
+from .models import WishMap, WishCard
 
 User = get_user_model()
 
@@ -44,6 +44,9 @@ class LoginForm(forms.Form):
     password = forms.CharField(label="Пароль", widget=forms.PasswordInput)
 
 
+
+
+
 class WishMapForm(forms.ModelForm):
     class TemplateChoices(models.TextChoices):
         EMPTY = "empty", "Пустая карта"
@@ -58,3 +61,18 @@ class WishMapForm(forms.ModelForm):
     class Meta:
         model = WishMap
         fields = ["title", "background_type", "background_value", "background_image"]
+
+
+class WishCardForm(forms.ModelForm):
+    class Meta:
+        model = WishCard
+        fields = ["element_type", "title", "description", "category", "image"]
+
+    def clean_image(self):
+        image = self.cleaned_data.get("image")
+        if image:
+            if image.size > 10 * 1024 * 1024:
+                raise forms.ValidationError("Файл не должен быть больше 10 МБ.")
+            if image.content_type not in ("image/jpeg", "image/png", "image/webp"):
+                raise forms.ValidationError("Разрешены только JPG, PNG и WebP.")
+        return image

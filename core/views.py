@@ -1,14 +1,15 @@
-# Create your views here.
-
 from django.contrib import messages
 from django.contrib.auth import authenticate, get_user_model, login, logout
 from django.contrib.auth.decorators import login_required
 from django.shortcuts import redirect, render
 from django.views.decorators.http import require_POST
-
 from django.shortcuts import get_object_or_404
-from .forms import LoginForm, RegisterForm, WishMapForm
+from django.http import JsonResponse
+
+from .forms import LoginForm, RegisterForm, WishMapForm, WishCardForm
 from .models import GoalStep, WishCard, WishMap
+
+import json
 
 User = get_user_model()
 
@@ -146,6 +147,7 @@ def delete_map_view(request, map_id):
     return redirect("dashboard")
 
 
+
 @login_required
 def map_editor_view(request, map_id):
     wish_map = get_object_or_404(WishMap, id=map_id, user=request.user)
@@ -156,5 +158,45 @@ def map_editor_view(request, map_id):
         {
             "wish_map": wish_map,
             "cards": cards,
+            "card_form": WishCardForm(),
         },
     )
+
+@login_required
+@require_POST
+def create_card_view(request, map_id):
+    wish_map = get_object_or_404(WishMap, id=map_id, user=request.user)
+    form = WishCardForm(request.POST, request.FILES)
+    if form.is_valid():
+        card = form.save(commit=False)
+        card.wish_map = wish_map
+        card.z_index = wish_map.cards.count() + 1
+        card.save()
+    else:
+        for errors in form.errors.values():
+            for err in errors:
+                messages.error(request, err)
+    return redirect("map_editor", map_id=wish_map.id)
+
+
+@login_required
+@require_POST
+def transform_card_view(request, card_id):
+    card = get_object_or_404(WishCard, id=card_id, wish_map__user=request.user)
+    data = json.loads(request.body)
+
+    for field in ("offset_x", "offset_y", "width", "height", "rotation", "z_index"):
+        if field in data:
+            setattr(card, field, data[field])
+
+    card.save(update_fields=["offset_x", "offset_y", "width", "height", "rotation", "z_index"])
+    return JsonResponse({"ok": True})
+
+
+@login_required
+@require_POST
+def delete_card_view(request, card_id):
+    card = get_object_or_404(WishCard, id=card_id, wish_map__user=request.user)
+    map_id = card.wish_map_id
+    card.delete()
+    return redirect("map_editor", map_id=map_id)
