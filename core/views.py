@@ -5,6 +5,7 @@ from django.shortcuts import redirect, render
 from django.views.decorators.http import require_POST
 from django.shortcuts import get_object_or_404
 from django.http import JsonResponse
+from django.utils.dateparse import parse_date
 
 from .forms import LoginForm, RegisterForm, WishMapForm, WishCardForm
 from .models import GoalStep, WishCard, WishMap
@@ -181,7 +182,7 @@ def create_card_view(request, map_id):
 
 @login_required
 @require_POST
-def transform_card_view(request, card_id):
+def transform_card_api(request, card_id):
     card = get_object_or_404(WishCard, id=card_id, wish_map__user=request.user)
     data = json.loads(request.body)
 
@@ -200,3 +201,78 @@ def delete_card_view(request, card_id):
     map_id = card.wish_map_id
     card.delete()
     return redirect("map_editor", map_id=map_id)
+
+
+
+@login_required
+def card_detail_api(request, card_id):
+    card = get_object_or_404(WishCard, id=card_id, wish_map__user=request.user)
+    steps = [
+        {
+            "id": s.id,
+            "title": s.title,
+            "status": s.status,
+            "due_date": s.due_date.isoformat() if s.due_date else "",
+        }
+        for s in card.steps.order_by("created_at")
+    ]
+    return JsonResponse({
+        "id": card.id,
+        "title": card.title,
+        "description": card.description,
+        "progress_percent": card.progress_percent,
+        "steps": steps,
+    })
+
+
+@login_required
+@require_POST
+def create_step_api(request, card_id):
+    card = get_object_or_404(WishCard, id=card_id, wish_map__user=request.user)
+    data = json.loads(request.body)
+    title = (data.get("title") or "").strip()
+    if not title:
+        return JsonResponse({"error": "Название шага не может быть пустым"}, status=400)
+
+    step = GoalStep.objects.create(
+        card=card,
+        title=title,
+        due_date=parse_date(data["due_date"]) if data.get("due_date") else None,
+    )
+    return JsonResponse({
+        "step": {
+            "id": step.id,
+            "title": step.title,
+            "status": step.status,
+            "due_date": step.due_date.isoformat() if step.due_date else "",
+        },
+        "progress_percent": card.progress_percent,
+    })
+
+
+@login_required
+@require_POST
+def update_step_api(request, step_id):
+    step = get_object_or_404(GoalStep, id=step_id, card__wish_map__user=request.user)
+    data = json.loads(request.body)
+
+    if "title" in data:
+        title = (data["title"] or "").strip()
+        if title:
+            step.title = title
+    if "status" in data and data["status"] in GoalStep.StepStatus.values:
+        step.status = data["status"]
+    if "due_date" in data:
+        step.due_date = parse_date(data["due_date"]) if data["due_date"] else None
+
+    step.save()
+    return JsonResponse({"progress_percent": step.card.progress_percent})
+
+
+@login_required
+@require_POST
+def delete_step_api(request, step_id):
+    step = get_object_or_404(GoalStep, id=step_id, card__wish_map__user=request.user)
+    card = step.card
+    step.delete()
+    return JsonResponse({"progress_percent": card.progress_percent})

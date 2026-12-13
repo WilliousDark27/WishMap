@@ -101,7 +101,14 @@
                     <div>
                         <strong>{{ card.title }}</strong>
                         {% if card.element_type == "goal" %}
-                            <div><small>{{ card.get_category_display }} · {{ card.progress_percent }}%</small></div>
+                            <div>
+                                <small>
+                                    {{ card.get_category_display }} ·
+                                    <span class="wish-card__percent">{{ card.progress_percent }}</span>%
+                                </small>
+                            </div>
+                            <progress class="wish-card__bar" value="{{ card.progress_percent }}" max="100" style="width:100%;"></progress>
+                            <button type="button" class="wish-card__steps-btn">Шаги</button>
                         {% endif %}
                     </div>
 
@@ -113,6 +120,24 @@
             {% endfor %}
         </div>
     </div>
+
+<dialog id="steps-modal" style="padding: 20px; border-radius: 12px; border: 1px solid #ccc; min-width: 320px; max-width: 500px;">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+            <h3 id="modal-card-title" style="margin:0;">Цель</h3>
+            <button type="button" id="modal-close-btn">✕</button>
+        </div>
+        <p id="modal-card-desc"></p>
+        <p>Прогресс: <strong><span id="modal-progress">0</span>%</strong></p>
+
+        <ul id="modal-steps-list" style="padding-left: 0; list-style: none;"></ul>
+
+        <form id="add-step-form" style="display:flex; gap: 6px; margin-top: 12px; flex-wrap: wrap;">
+            <input type="text" id="new-step-title" placeholder="Новый шаг..." required style="flex:1;">
+            <input type="date" id="new-step-date">
+            <button type="submit">Добавить</button>
+        </form>
+    </dialog>
+
 {% endblock %}
 
 {% block extra_scripts %}

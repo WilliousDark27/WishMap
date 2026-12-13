@@ -35,7 +35,7 @@ function saveCardTransform(el) {
     });
 }
 
-// 1. Перетаскивание и изменение размера карточек через Interact.js
+
 interact(".wish-card")
     .draggable({
         ignoreFrom: "button, .wish-card__rotate",
@@ -89,7 +89,7 @@ interact(".wish-card")
         },
     });
 
-// 2. Поворот карточки за красную точку сверху
+
 document.querySelectorAll(".wish-card__rotate").forEach((handle) => {
     handle.addEventListener("pointerdown", (e) => {
         e.stopPropagation();
@@ -115,7 +115,7 @@ document.querySelectorAll(".wish-card__rotate").forEach((handle) => {
     });
 });
 
-// 3. Панорамирование и зум самого холста
+
 let isPanning = false;
 let panStartX = 0;
 let panStartY = 0;
@@ -157,3 +157,125 @@ document.getElementById("zoom-reset").onclick = () => {
     zoom = 1; panX = 0; panY = 0;
     applyStageTransform();
 };
+
+
+
+const stepsModal = document.getElementById("steps-modal");
+const stepsList = document.getElementById("modal-steps-list");
+const addStepForm = document.getElementById("add-step-form");
+let activeCardId = null;
+
+function updateCardProgressUI(cardId, percent) {
+    document.getElementById("modal-progress").textContent = percent;
+    const cardEl = document.querySelector(`.wish-card[data-id="${cardId}"]`);
+    if (cardEl) {
+        const percentSpan = cardEl.querySelector(".wish-card__percent");
+        const bar = cardEl.querySelector(".wish-card__bar");
+        if (percentSpan) percentSpan.textContent = percent;
+        if (bar) bar.value = percent;
+    }
+}
+
+function renderStepItem(step) {
+    const li = document.createElement("li");
+    li.style.cssText = "display:flex; gap:6px; align-items:center; margin-bottom:8px;";
+
+    const titleInput = document.createElement("input");
+    titleInput.type = "text";
+    titleInput.value = step.title;
+    titleInput.style.flex = "1";
+    titleInput.onchange = () => updateStep(step.id, { title: titleInput.value });
+
+    const statusSelect = document.createElement("select");
+    [
+        ["not_started", "Не начат"],
+        ["in_progress", "В процессе"],
+        ["done", "Выполнен"],
+    ].forEach(([val, label]) => {
+        const opt = document.createElement("option");
+        opt.value = val;
+        opt.textContent = label;
+        if (val === step.status) opt.selected = true;
+        statusSelect.appendChild(opt);
+    });
+    statusSelect.onchange = () => updateStep(step.id, { status: statusSelect.value });
+
+    const dateInput = document.createElement("input");
+    dateInput.type = "date";
+    dateInput.value = step.due_date || "";
+    dateInput.onchange = () => updateStep(step.id, { due_date: dateInput.value });
+
+    const delBtn = document.createElement("button");
+    delBtn.type = "button";
+    delBtn.textContent = "🗑";
+    delBtn.onclick = async () => {
+        const res = await fetch(`/steps/${step.id}/delete/`, {
+            method: "POST",
+            headers: { "X-CSRFToken": csrfToken },
+        });
+        const data = await res.json();
+        li.remove();
+        updateCardProgressUI(activeCardId, data.progress_percent);
+    };
+
+    li.append(titleInput, statusSelect, dateInput, delBtn);
+    stepsList.appendChild(li);
+}
+
+async function updateStep(stepId, payload) {
+    const res = await fetch(`/steps/${stepId}/update/`, {
+        method: "POST",
+        headers: {
+            "Content-Type": "application/json",
+            "X-CSRFToken": csrfToken,
+        },
+        body: JSON.stringify(payload),
+    });
+    const data = await res.json();
+    updateCardProgressUI(activeCardId, data.progress_percent);
+}
+
+document.querySelectorAll(".wish-card__steps-btn").forEach((btn) => {
+    btn.addEventListener("click", async (e) => {
+        const cardEl = e.target.closest(".wish-card");
+        activeCardId = cardEl.dataset.id;
+
+        const res = await fetch(`/cards/${activeCardId}/detail/`);
+        const data = await res.json();
+
+        document.getElementById("modal-card-title").textContent = data.title || "Цель";
+        document.getElementById("modal-card-desc").textContent = data.description || "";
+        updateCardProgressUI(activeCardId, data.progress_percent);
+
+        stepsList.innerHTML = "";
+        data.steps.forEach(renderStepItem);
+        stepsModal.showModal();
+    });
+});
+
+document.getElementById("modal-close-btn").onclick = () => stepsModal.close();
+
+addStepForm.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const titleInput = document.getElementById("new-step-title");
+    const dateInput = document.getElementById("new-step-date");
+
+    const res = await fetch(`/cards/${activeCardId}/steps/create/`, {
+        method: "POST",
+        headers: {
+            "Content-Type": "application/json",
+            "X-CSRFToken": csrfToken,
+        },
+        body: JSON.stringify({
+            title: titleInput.value,
+            due_date: dateInput.value,
+        }),
+    });
+    if (res.ok) {
+        const data = await res.json();
+        renderStepItem(data.step);
+        updateCardProgressUI(activeCardId, data.progress_percent);
+        titleInput.value = "";
+        dateInput.value = "";
+    }
+});

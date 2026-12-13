@@ -14,6 +14,11 @@ urlpatterns = [
     path("maps/<int:map_id>/delete/", views.delete_map_view, name="delete_map"),
 
     path("maps/<int:map_id>/cards/create/", views.create_card_view, name="create_card"),
-    path("cards/<int:card_id>/transform/", views.transform_card_view, name="transform_card"),
+    path("cards/<int:card_id>/transform/", views.transform_card_api, name="transform_card"),
     path("cards/<int:card_id>/delete/", views.delete_card_view, name="delete_card"),
+
+    path("cards/<int:card_id>/detail/", views.card_detail_api, name="card_detail_api"),
+    path("cards/<int:card_id>/steps/create/", views.create_step_api, name="create_step_api"),
+    path("steps/<int:step_id>/update/", views.update_step_api, name="update_step_api"),
+    path("steps/<int:step_id>/delete/", views.delete_step_api, name="delete_step_api"),
 ]
