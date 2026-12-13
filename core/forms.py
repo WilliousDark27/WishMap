@@ -1,5 +1,7 @@
 from django import forms
 from django.contrib.auth import get_user_model
+from django.db import models
+from .models import WishMap
 
 User = get_user_model()
 
@@ -40,3 +42,19 @@ class RegisterForm(forms.Form):
 class LoginForm(forms.Form):
     email = forms.EmailField(label="Email")
     password = forms.CharField(label="Пароль", widget=forms.PasswordInput)
+
+
+class WishMapForm(forms.ModelForm):
+    class TemplateChoices(models.TextChoices):
+        EMPTY = "empty", "Пустая карта"
+        STARTER = "starter", "Базовый шаблон (3 стартовые цели)"
+
+    template = forms.ChoiceField(
+        label="Шаблон",
+        choices=TemplateChoices.choices,
+        initial=TemplateChoices.EMPTY,
+    )
+
+    class Meta:
+        model = WishMap
+        fields = ["title", "background_type", "background_value", "background_image"]

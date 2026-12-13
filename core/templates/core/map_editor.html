@@ -1,0 +1,18 @@
+{% extends "core/base.html" %}
+
+{% block title %}{{ wish_map.title }} — WishMap{% endblock %}
+
+{% block content %}
+    <h2>{{ wish_map.title }}</h2>
+    <p>Фон: {{ wish_map.get_background_type_display }} ({{ wish_map.background_value }})</p>
+    <p><a href="{% url 'dashboard' %}">← Назад к дашборду</a></p>
+
+    <h3>Карточки на карте:</h3>
+    <ul>
+        {% for card in cards %}
+            <li>{{ card.title }} ({{ card.get_category_display }}) — прогресс {{ card.progress_percent }}%</li>
+        {% empty %}
+            <li>Карточек пока нет.</li>
+        {% endfor %}
+    </ul>
+{% endblock %}

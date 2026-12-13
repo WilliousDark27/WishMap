@@ -6,7 +6,9 @@ from django.contrib.auth.decorators import login_required
 from django.shortcuts import redirect, render
 from django.views.decorators.http import require_POST
 
-from .forms import LoginForm, RegisterForm
+from django.shortcuts import get_object_or_404
+from .forms import LoginForm, RegisterForm, WishMapForm
+from .models import GoalStep, WishCard, WishMap
 
 User = get_user_model()
 
@@ -69,3 +71,90 @@ def delete_account_view(request):
     logout(request)
     user.delete()
     return redirect("register")
+
+
+
+
+
+@login_required
+def dashboard_view(request):
+    maps = WishMap.objects.filter(user=request.user).order_by("-updated_at")
+    upcoming_steps = (
+        GoalStep.objects.filter(card__wish_map__user=request.user)
+        .exclude(status=GoalStep.StepStatus.DONE)
+        .select_related("card", "card__wish_map")
+        .order_by("due_date", "created_at")[:5]
+    )
+    form = WishMapForm()
+
+    return render(
+        request,
+        "core/dashboard.html",
+        {
+            "maps": maps,
+            "upcoming_steps": upcoming_steps,
+            "form": form,
+        },
+    )
+
+
+@login_required
+@require_POST
+def create_map_view(request):
+    form = WishMapForm(request.POST, request.FILES)
+    if form.is_valid():
+        wish_map = form.save(commit=False)
+        wish_map.user = request.user
+        wish_map.save()
+
+        if form.cleaned_data["template"] == "starter":
+            WishCard.objects.bulk_create([
+                WishCard(
+                    wish_map = wish_map,
+                    title = "Регулярный спорт",
+                    category = WishCard.LifeSphere.HEALTH,
+                    offset_x = 80,
+                    offset_y = 80,
+                ),
+                WishCard(
+                    wish_map = wish_map,
+                    title = "Профессиональный рост",
+                    category = WishCard.LifeSphere.CAREER,
+                    offset_x = 360,
+                    offset_y = 120,
+                ),
+                WishCard(
+                    wish_map = wish_map,
+                    title = "Путешествие мечты",
+                    category = WishCard.LifeSphere.TRAVEL,
+                    offset_x = 640,
+                    offset_y = 80,
+                ),
+            ])
+
+        return redirect("map_editor", map_id=wish_map.id)
+
+    messages.error(request, "Проверьте корректность полей карты.")
+    return redirect("dashboard")
+
+
+@login_required
+@require_POST
+def delete_map_view(request, map_id):
+    wish_map = get_object_or_404(WishMap, id=map_id, user=request.user)
+    wish_map.delete()
+    return redirect("dashboard")
+
+
+@login_required
+def map_editor_view(request, map_id):
+    wish_map = get_object_or_404(WishMap, id=map_id, user=request.user)
+    cards = wish_map.cards.prefetch_related("steps").all()
+    return render(
+        request,
+        "core/map_editor.html",
+        {
+            "wish_map": wish_map,
+            "cards": cards,
+        },
+    )
