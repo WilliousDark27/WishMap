@@ -13,10 +13,32 @@
 </head>
 <body>
     <header>
-        <h1>WishMap</h1>
+        <h1><a href="{% url 'dashboard' %}">WishMap</a></h1>
+        <nav>
+            {% if request.user.is_authenticated %}
+                <span>{{ request.user.email }}</span> |
+                <a href="{% url 'dashboard' %}">Дашборд</a> |
+                <a href="{% url 'profile' %}">Профиль</a> |
+                <form method="post" action="{% url 'logout' %}" style="display:inline;">
+                    {% csrf_token %}
+                    <button type="submit">Выйти</button>
+                </form>
+            {% else %}
+                <a href="{% url 'login' %}">Вход</a> |
+                <a href="{% url 'register' %}">Регистрация</a>
+            {% endif %}
+        </nav>
     </header>
 
     <main>
+        {% if messages %}
+            <ul>
+                {% for message in messages %}
+                    <li>{{ message }}</li>
+                {% endfor %}
+            </ul>
+        {% endif %}
+
         {% block content %}
         {% endblock %}
     </main>

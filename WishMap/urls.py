@@ -16,12 +16,16 @@ Including another URLconf
 """
 from django.contrib import admin
 from django.urls import path
-from core.views import main_view
+from core import views
 from django.conf import settings
 from django.conf.urls.static import static
 
 urlpatterns = [
     path('admin/', admin.site.urls),
-
-    path('', main_view, name="main_page")
+    path("", views.dashboard_view, name="dashboard"),
+    path("register/", views.register_view, name="register"),
+    path("login/", views.login_view, name="login"),
+    path("logout/", views.logout_view, name="logout"),
+    path("profile/", views.profile_view, name="profile"),
+    path("profile/delete/", views.delete_account_view, name="delete_account"),
 ] + static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
