@@ -72,7 +72,7 @@ class WishCardForm(forms.ModelForm):
         image = self.cleaned_data.get("image")
         if image:
             if image.size > 10 * 1024 * 1024:
-                raise forms.ValidationError("Файл не должен быть больше 10 МБ.")
+                raise forms.ValidationError("Размер файла должен быть не больше 10 МБ.")
             if image.content_type not in ("image/jpeg", "image/png", "image/webp"):
                 raise forms.ValidationError("Разрешены только JPG, PNG и WebP.")
         return image

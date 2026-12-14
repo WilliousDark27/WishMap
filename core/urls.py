@@ -21,4 +21,10 @@ urlpatterns = [
     path("cards/<int:card_id>/steps/create/", views.create_step_api, name="create_step_api"),
     path("steps/<int:step_id>/update/", views.update_step_api, name="update_step_api"),
     path("steps/<int:step_id>/delete/", views.delete_step_api, name="delete_step_api"),
+
+    path("cards/<int:card_id>/ai/steps/", views.ai_suggest_steps_api, name="ai_suggest_steps_api"),
+    path("cards/<int:card_id>/ai/smart/", views.ai_smart_goal_api, name="ai_smart_goal_api"),
+    path("cards/<int:card_id>/update-text/", views.ai_update_card_text_api, name="ai_update_card_text_api"),
+    path("ai/generate-images/", views.ai_generate_images_api, name="ai_generate_images_api"),
+    path("cards/<int:card_id>/ai/set-image/", views.ai_set_card_image_api, name="ai_set_card_image_api"),
 ]

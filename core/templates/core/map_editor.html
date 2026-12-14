@@ -94,12 +94,13 @@
 
                     <div class="wish-card__rotate" title="Потяни, чтобы повернуть">↻</div>
 
-                    {% if card.image %}
-                        <img class="wish-card__img" src="{{ card.image.url }}" alt="{{ card.title }}">
-                    {% endif %}
+                    <img class="wish-card__img"
+                         src="{% if card.image %}{{ card.image.url }}{% endif %}"
+                         alt="{{ card.title }}"
+                         {% if not card.image %}hidden{% endif %}>
 
                     <div>
-                        <strong>{{ card.title }}</strong>
+                        <strong class="wish-card__title">{{ card.title }}</strong>
                         {% if card.element_type == "goal" %}
                             <div>
                                 <small>
@@ -108,7 +109,7 @@
                                 </small>
                             </div>
                             <progress class="wish-card__bar" value="{{ card.progress_percent }}" max="100" style="width:100%;"></progress>
-                            <button type="button" class="wish-card__steps-btn">Шаги</button>
+                            <button type="button" class="wish-card__steps-btn">Шаги и ИИ</button>
                         {% endif %}
                     </div>
 
@@ -127,6 +128,39 @@
             <button type="button" id="modal-close-btn">✕</button>
         </div>
         <p id="modal-card-desc"></p>
+        <div>
+            <button type="button" id="ai-smart-btn">✨ Улучшить по SMART</button>
+            <span id="ai-smart-status"></span>
+            <div id="ai-smart-preview" hidden>
+                <p><strong id="ai-smart-title"></strong></p>
+                <p id="ai-smart-desc"></p>
+                <button type="button" id="ai-smart-apply">Применить</button>
+                <button type="button" id="ai-smart-cancel">Отмена</button>
+            </div>
+        </div>
+
+        <hr>
+
+        <div>
+            <button type="button" id="ai-img-btn">🎨 Сгенерировать картинки</button>
+            <span id="ai-img-status"></span>
+            <div id="ai-img-results"></div>
+            <button type="button" id="ai-img-more-btn" hidden>+ Сгенерировать ещё</button>
+        </div>
+
+        <hr>
+
+        <div>
+            <button type="button" id="ai-steps-btn">✨ Предложить шаги (ИИ)</button>
+            <span id="ai-steps-status"></span>
+            <div id="ai-steps-box" hidden>
+                <p><strong>Предложенные шаги:</strong></p>
+                <ul id="ai-steps-list"></ul>
+                <button type="button" id="ai-steps-accept-all">Принять все</button>
+            </div>
+        </div>
+
+        <hr>
         <p>Прогресс: <strong><span id="modal-progress">0</span>%</strong></p>
 
         <ul id="modal-steps-list" style="padding-left: 0; list-style: none;"></ul>

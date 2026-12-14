@@ -6,11 +6,17 @@ from django.views.decorators.http import require_POST
 from django.shortcuts import get_object_or_404
 from django.http import JsonResponse
 from django.utils.dateparse import parse_date
+from django.core.files.base import ContentFile
+
+import json
+import base64
+import uuid
+from datetime import date, timedelta
 
 from .forms import LoginForm, RegisterForm, WishMapForm, WishCardForm
 from .models import GoalStep, WishCard, WishMap
+from .services.ai import generate_single_goal_image, generate_goal_steps, improve_goal_smart
 
-import json
 
 User = get_user_model()
 
@@ -276,3 +282,99 @@ def delete_step_api(request, step_id):
     card = step.card
     step.delete()
     return JsonResponse({"progress_percent": card.progress_percent})
+
+
+@login_required
+@require_POST
+def ai_suggest_steps_api(request, card_id):
+    card = get_object_or_404(WishCard, id=card_id, wish_map__user=request.user)
+    try:
+        raw_steps = generate_goal_steps(card.title, card.description)
+    except Exception:
+        return JsonResponse(
+            {"error": "ИИ-сервис временно недоступен. Добавьте шаги вручную."},
+            status=503,
+        )
+
+    today = date.today()
+    steps = [
+        {
+            "title": s["title"],
+            "due_date": (today + timedelta(days=s["days"])).isoformat(),
+        }
+        for s in raw_steps
+    ]
+    return JsonResponse({"steps": steps})
+
+
+@login_required
+@require_POST
+def ai_smart_goal_api(request, card_id):
+    card = get_object_or_404(WishCard, id=card_id, wish_map__user=request.user)
+    try:
+        smart = improve_goal_smart(card.title, card.description)
+    except Exception:
+        return JsonResponse(
+            {"error": "Не удалось улучшить цель через ИИ."},
+            status=503,
+        )
+    return JsonResponse(smart)
+
+
+@login_required
+@require_POST
+def ai_update_card_text_api(request, card_id):
+    card = get_object_or_404(WishCard, id=card_id, wish_map__user=request.user)
+    data = json.loads(request.body)
+    title = (data.get("title") or "").strip()
+    if title:
+        card.title = title[:100]
+    if "description" in data:
+        card.description = data["description"].strip()
+    card.save(update_fields=["title", "description"])
+    return JsonResponse({"title": card.title, "description": card.description})
+
+
+@login_required
+@require_POST
+def ai_generate_images_api(request):
+    data = json.loads(request.body)
+    goal_text = (data.get("prompt") or "").strip()
+    style_index = int(data.get("style_index", 0))
+
+    if not goal_text:
+        return JsonResponse({"error": "Введите текст цели для генерации."}, status=400)
+
+    try:
+        image = generate_single_goal_image(goal_text, style_index=style_index)
+    except Exception:
+        return JsonResponse(
+            {"error": "Сервис генерации изображений недоступен. Загрузите своё фото."},
+            status=503,
+        )
+
+    if not image:
+        return JsonResponse(
+            {"error": "ИИ не смог нарисовать изображение. Попробуйте ещё раз."},
+            status=422,
+        )
+
+    return JsonResponse({"image": image})
+
+
+@login_required
+@require_POST
+def ai_set_card_image_api(request, card_id):
+    card = get_object_or_404(WishCard, id=card_id, wish_map__user=request.user)
+    data = json.loads(request.body)
+    data_url = data.get("image_data", "")
+
+    if not data_url.startswith("data:image/webp;base64,"):
+        return JsonResponse({"error": "Некорректный формат изображения."}, status=400)
+
+    b64_str = data_url.split(",", 1)[1]
+    img_bytes = base64.b64decode(b64_str)
+    filename = f"ai_card_{card.id}_{uuid.uuid4().hex[:6]}.webp"
+
+    card.image.save(filename, ContentFile(img_bytes), save=True)
+    return JsonResponse({"image_url": card.image.url})

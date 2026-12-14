@@ -279,3 +279,274 @@ addStepForm.addEventListener("submit", async (e) => {
         dateInput.value = "";
     }
 });
+
+
+
+// 5. ИИ-модуль (SMART, картинки, шаги)
+const aiSmartBtn = document.getElementById("ai-smart-btn");
+const aiSmartStatus = document.getElementById("ai-smart-status");
+const aiSmartPreview = document.getElementById("ai-smart-preview");
+
+const aiImgBtn = document.getElementById("ai-img-btn");
+const aiImgStatus = document.getElementById("ai-img-status");
+const aiImgResults = document.getElementById("ai-img-results");
+
+const aiStepsBtn = document.getElementById("ai-steps-btn");
+const aiStepsStatus = document.getElementById("ai-steps-status");
+const aiStepsBox = document.getElementById("ai-steps-box");
+const aiStepsList = document.getElementById("ai-steps-list");
+
+let smartDraft = null;
+
+function resetAiBlocks() {
+    aiSmartStatus.textContent = "";
+    aiSmartPreview.hidden = true;
+    smartDraft = null;
+
+    aiImgStatus.textContent = "";
+    aiImgResults.innerHTML = "";
+
+    aiStepsStatus.textContent = "";
+    aiStepsBox.hidden = true;
+    aiStepsList.innerHTML = "";
+
+    aiImgMoreBtn.hidden = true;
+    imgStyleIndex = 0;
+}
+
+// SMART-улучшение цели
+aiSmartBtn.onclick = async () => {
+    aiSmartBtn.disabled = true;
+    aiSmartStatus.textContent = "Улучшаем (~3-5 сек)...";
+    aiSmartPreview.hidden = true;
+
+    try {
+        const res = await fetch(`/cards/${activeCardId}/ai/smart/`, {
+            method: "POST",
+            headers: { "X-CSRFToken": csrfToken },
+        });
+        const data = await res.json();
+        if (!res.ok) {
+            aiSmartStatus.textContent = data.error || "Ошибка ИИ";
+            return;
+        }
+        smartDraft = data;
+        document.getElementById("ai-smart-title").textContent = data.title;
+        document.getElementById("ai-smart-desc").textContent = data.description;
+        aiSmartPreview.hidden = false;
+        aiSmartStatus.textContent = "";
+    } catch {
+        aiSmartStatus.textContent = "Ошибка сети";
+    } finally {
+        aiSmartBtn.disabled = false;
+    }
+};
+
+document.getElementById("ai-smart-cancel").onclick = () => {
+    aiSmartPreview.hidden = true;
+    smartDraft = null;
+};
+
+document.getElementById("ai-smart-apply").onclick = async () => {
+    if (!smartDraft) return;
+    const res = await fetch(`/cards/${activeCardId}/update-text/`, {
+        method: "POST",
+        headers: {
+            "Content-Type": "application/json",
+            "X-CSRFToken": csrfToken,
+        },
+        body: JSON.stringify(smartDraft),
+    });
+    if (res.ok) {
+        const data = await res.json();
+        document.getElementById("modal-card-title").textContent = data.title;
+        document.getElementById("modal-card-desc").textContent = data.description;
+        const cardTitleEl = document.querySelector(`.wish-card[data-id="${activeCardId}"] .wish-card__title`);
+        if (cardTitleEl) cardTitleEl.textContent = data.title;
+        aiSmartPreview.hidden = true;
+    }
+};
+
+const aiImgMoreBtn = document.getElementById("ai-img-more-btn");
+let imgStyleIndex = 0;
+
+function appendGeneratedImage(dataUrl, targetCardId) {
+    const img = document.createElement("img");
+    img.src = dataUrl;
+    img.width = 110;
+    img.style.cursor = "pointer";
+    img.style.marginRight = "8px";
+    img.title = "Выбрать эту картинку";
+    img.onclick = async () => {
+        aiImgStatus.textContent = "Сохраняем...";
+        const saveRes = await fetch(`/cards/${targetCardId}/ai/set-image/`, {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                "X-CSRFToken": csrfToken,
+            },
+            body: JSON.stringify({ image_data: dataUrl }),
+        });
+        const saveData = await saveRes.json();
+        if (saveRes.ok) {
+            const cardImg = document.querySelector(`.wish-card[data-id="${targetCardId}"] .wish-card__img`);
+            if (cardImg) {
+                cardImg.src = saveData.image_url;
+                cardImg.hidden = false;
+            }
+            aiImgStatus.textContent = "Картинка установлена!";
+        }
+    };
+    aiImgResults.appendChild(img);
+}
+
+async function requestOneImage(prompt, styleIndex) {
+    const res = await fetch("/ai/generate-images/", {
+        method: "POST",
+        headers: {
+            "Content-Type": "application/json",
+            "X-CSRFToken": csrfToken,
+        },
+        body: JSON.stringify({ prompt, style_index: styleIndex }),
+    });
+    const data = await res.json();
+    if (!res.ok) {
+        throw new Error(data.error || "Ошибка генерации");
+    }
+    return data.image;
+}
+
+aiImgBtn.onclick = async () => {
+    const targetCardId = activeCardId;
+    const prompt = document.getElementById("modal-card-title").textContent;
+
+    aiImgBtn.disabled = true;
+    aiImgMoreBtn.disabled = true;
+    aiImgMoreBtn.hidden = true;
+    aiImgResults.innerHTML = "";
+    imgStyleIndex = 0;
+
+    try {
+        aiImgStatus.textContent = "Рисуем вариант 1 из 2 (~25 сек)...";
+        const img1 = await requestOneImage(prompt, 0);
+        if (activeCardId !== targetCardId) return;
+        appendGeneratedImage(img1, targetCardId);
+
+        aiImgStatus.textContent = "Вариант 1 готов! Рисуем вариант 2 (~25 сек)...";
+        const img2 = await requestOneImage(prompt, 1);
+        if (activeCardId !== targetCardId) return;
+        appendGeneratedImage(img2, targetCardId);
+
+        imgStyleIndex = 2;
+        aiImgMoreBtn.hidden = false;
+        aiImgStatus.textContent = "Нажмите на понравившуюся картинку:";
+    } catch (err) {
+        aiImgStatus.textContent = err.message || "Ошибка сети";
+    } finally {
+        aiImgBtn.disabled = false;
+        aiImgMoreBtn.disabled = false;
+    }
+};
+
+aiImgMoreBtn.onclick = async () => {
+    const targetCardId = activeCardId;
+    const prompt = document.getElementById("modal-card-title").textContent;
+
+    aiImgBtn.disabled = true;
+    aiImgMoreBtn.disabled = true;
+    aiImgStatus.textContent = "Рисуем ещё вариант (~25 сек)...";
+
+    try {
+        const img = await requestOneImage(prompt, imgStyleIndex);
+        if (activeCardId !== targetCardId) return;
+        appendGeneratedImage(img, targetCardId);
+        imgStyleIndex += 1;
+        aiImgStatus.textContent = "Нажмите на понравившуюся картинку:";
+    } catch (err) {
+        aiImgStatus.textContent = err.message || "Ошибка сети";
+    } finally {
+        aiImgBtn.disabled = false;
+        aiImgMoreBtn.disabled = false;
+    }
+};
+
+// Генерация 3-5 шагов
+async function acceptSuggestedStep(title, dueDate, liElement) {
+    const res = await fetch(`/cards/${activeCardId}/steps/create/`, {
+        method: "POST",
+        headers: {
+            "Content-Type": "application/json",
+            "X-CSRFToken": csrfToken,
+        },
+        body: JSON.stringify({ title, due_date: dueDate }),
+    });
+    if (res.ok) {
+        const data = await res.json();
+        renderStepItem(data.step);
+        updateCardProgressUI(activeCardId, data.progress_percent);
+        liElement.remove();
+        if (!aiStepsList.children.length) aiStepsBox.hidden = true;
+    }
+}
+
+aiStepsBtn.onclick = async () => {
+    aiStepsBtn.disabled = true;
+    aiStepsStatus.textContent = "Генерируем шаги (~3-5 сек)...";
+    aiStepsBox.hidden = true;
+    aiStepsList.innerHTML = "";
+
+    try {
+        const res = await fetch(`/cards/${activeCardId}/ai/steps/`, {
+            method: "POST",
+            headers: { "X-CSRFToken": csrfToken },
+        });
+        const data = await res.json();
+        if (!res.ok) {
+            aiStepsStatus.textContent = data.error || "Ошибка генерации";
+            return;
+        }
+
+        aiStepsStatus.textContent = "";
+        aiStepsBox.hidden = false;
+
+        data.steps.forEach((s) => {
+            const li = document.createElement("li");
+
+            const titleInput = document.createElement("input");
+            titleInput.type = "text";
+            titleInput.value = s.title;
+
+            const dateInput = document.createElement("input");
+            dateInput.type = "date";
+            dateInput.value = s.due_date || "";
+
+            const acceptBtn = document.createElement("button");
+            acceptBtn.type = "button";
+            acceptBtn.textContent = "Принять";
+            acceptBtn.onclick = () => acceptSuggestedStep(titleInput.value, dateInput.value, li);
+
+            const skipBtn = document.createElement("button");
+            skipBtn.type = "button";
+            skipBtn.textContent = "✕";
+            skipBtn.onclick = () => {
+                li.remove();
+                if (!aiStepsList.children.length) aiStepsBox.hidden = true;
+            };
+
+            li.append(titleInput, dateInput, acceptBtn, skipBtn);
+            aiStepsList.appendChild(li);
+        });
+    } catch {
+        aiStepsStatus.textContent = "Ошибка сети";
+    } finally {
+        aiStepsBtn.disabled = false;
+    }
+};
+
+document.getElementById("ai-steps-accept-all").onclick = async () => {
+    const items = Array.from(aiStepsList.children);
+    for (const li of items) {
+        const [titleInput, dateInput] = li.querySelectorAll("input");
+        await acceptSuggestedStep(titleInput.value, dateInput.value, li);
+    }
+};
