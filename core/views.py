@@ -7,6 +7,7 @@ from django.shortcuts import get_object_or_404
 from django.http import JsonResponse
 from django.utils.dateparse import parse_date
 from django.core.files.base import ContentFile
+from django.utils import timezone
 
 import json
 import base64
@@ -23,7 +24,16 @@ User = get_user_model()
 
 @login_required
 def dashboard_view(request):
-    return render(request, "core/dashboard.html")
+    all_goals = WishCard.objects.filter(
+        wish_map__user=request.user,
+        element_type=WishCard.ElementType.GOAL,
+    ).prefetch_related("steps")
+    overall_progress = (
+        round(sum(g.progress_percent for g in all_goals) / len(all_goals))
+        if all_goals
+        else 0
+    )
+    return render(request, "core/dashboard.html", {"overall_progress": overall_progress})
 
 
 def register_view(request):
@@ -228,7 +238,20 @@ def card_detail_api(request, card_id):
         "description": card.description,
         "progress_percent": card.progress_percent,
         "steps": steps,
+        "status": card.status,
     })
+
+@login_required
+@require_POST
+def update_card_status_api(request, card_id):
+    card = get_object_or_404(WishCard, id=card_id, wish_map__user=request.user)
+    data = json.loads(request.body)
+    status = data.get("status")
+    if status not in WishCard.GoalStatus.values:
+        return JsonResponse({"error": "Некорректный статус"}, status=400)
+    card.status = status
+    card.save(update_fields=["status"])
+    return JsonResponse({"status": card.status, "status_label": card.get_status_display()})
 
 
 @login_required
@@ -378,3 +401,79 @@ def ai_set_card_image_api(request, card_id):
 
     card.image.save(filename, ContentFile(img_bytes), save=True)
     return JsonResponse({"image_url": card.image.url})
+
+
+
+
+
+
+@login_required
+def tracker_view(request):
+    status_filter = request.GET.get("status", "")
+    steps = (
+        GoalStep.objects.filter(card__wish_map__user=request.user)
+        .select_related("card", "card__wish_map")
+        .order_by("due_date", "created_at")
+    )
+    if status_filter in GoalStep.StepStatus.values:
+        steps = steps.filter(status=status_filter)
+
+    dated_steps = [s for s in steps if s.due_date is not None]
+
+    return render(
+        request,
+        "core/tracker.html",
+        {
+            "steps": steps,
+            "dated_steps": dated_steps,
+            "status_filter": status_filter,
+            "status_choices": GoalStep.StepStatus.choices,
+        },
+    )
+
+
+@login_required
+def stats_view(request):
+    goals = list(
+        WishCard.objects.filter(
+            wish_map__user=request.user,
+            element_type=WishCard.ElementType.GOAL,
+        ).prefetch_related("steps")
+    )
+    total_goals = len(goals)
+    achieved_goals = sum(1 for g in goals if g.status == WishCard.GoalStatus.ACHIEVED)
+    overall_progress = round(sum(g.progress_percent for g in goals) / total_goals) if total_goals else 0
+
+    now = timezone.now()
+    done_steps = GoalStep.objects.filter(
+        card__wish_map__user=request.user,
+        status=GoalStep.StepStatus.DONE,
+    )
+    done_week = done_steps.filter(created_at__gte=now - timedelta(days=7)).count()
+    done_month = done_steps.filter(created_at__gte=now - timedelta(days=30)).count()
+
+    sphere_stats = []
+    for code, label in WishCard.LifeSphere.choices:
+        sphere_goals = [g for g in goals if g.category == code]
+        count = len(sphere_goals)
+        avg_progress = round(sum(g.progress_percent for g in sphere_goals) / count) if count else 0
+        sphere_stats.append({
+            "code": code,
+            "label": label,
+            "goals_count": count,
+            "progress": avg_progress,
+        })
+
+    return render(
+        request,
+        "core/stats.html",
+        {
+            "total_goals": total_goals,
+            "achieved_goals": achieved_goals,
+            "overall_progress": overall_progress,
+            "done_total": done_steps.count(),
+            "done_week": done_week,
+            "done_month": done_month,
+            "sphere_stats": sphere_stats,
+        },
+    )

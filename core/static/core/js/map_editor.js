@@ -245,6 +245,7 @@ document.querySelectorAll(".wish-card__steps-btn").forEach((btn) => {
 
         document.getElementById("modal-card-title").textContent = data.title || "Цель";
         document.getElementById("modal-card-desc").textContent = data.description || "";
+        document.getElementById("modal-card-status").value = data.status || "active";
         updateCardProgressUI(activeCardId, data.progress_percent);
 
         stepsList.innerHTML = "";
@@ -548,5 +549,24 @@ document.getElementById("ai-steps-accept-all").onclick = async () => {
     for (const li of items) {
         const [titleInput, dateInput] = li.querySelectorAll("input");
         await acceptSuggestedStep(titleInput.value, dateInput.value, li);
+    }
+};
+
+
+document.getElementById("modal-card-status").onchange = async (e) => {
+    const res = await fetch(`/cards/${activeCardId}/status/`, {
+        method: "POST",
+        headers: {
+            "Content-Type": "application/json",
+            "X-CSRFToken": csrfToken,
+        },
+        body: JSON.stringify({ status: e.target.value }),
+    });
+    if (res.ok) {
+        const data = await res.json();
+        const badge = document.querySelector(`.wish-card[data-id="${activeCardId}"] .wish-card__status`);
+        if (badge) {
+            badge.textContent = data.status === "achieved" ? " · 🏆 Достигнута" : "";
+        }
     }
 };
