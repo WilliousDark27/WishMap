@@ -15,25 +15,12 @@ import uuid
 from datetime import date, timedelta
 
 from .forms import LoginForm, RegisterForm, WishMapForm, WishCardForm
-from .models import GoalStep, WishCard, WishMap
+from .models import CardHistory, GoalStep, WishCard, WishMap
 from .services.ai import generate_single_goal_image, generate_goal_steps, improve_goal_smart
 
 
 User = get_user_model()
 
-
-@login_required
-def dashboard_view(request):
-    all_goals = WishCard.objects.filter(
-        wish_map__user=request.user,
-        element_type=WishCard.ElementType.GOAL,
-    ).prefetch_related("steps")
-    overall_progress = (
-        round(sum(g.progress_percent for g in all_goals) / len(all_goals))
-        if all_goals
-        else 0
-    )
-    return render(request, "core/dashboard.html", {"overall_progress": overall_progress})
 
 
 def register_view(request):
@@ -103,7 +90,15 @@ def dashboard_view(request):
         .select_related("card", "card__wish_map")
         .order_by("due_date", "created_at")[:5]
     )
-    form = WishMapForm()
+    all_goals = WishCard.objects.filter(
+        wish_map__user=request.user,
+        element_type=WishCard.ElementType.GOAL,
+    ).prefetch_related("steps")
+    overall_progress = (
+        round(sum(g.progress_percent for g in all_goals) / len(all_goals))
+        if all_goals
+        else 0
+    )
 
     return render(
         request,
@@ -111,7 +106,9 @@ def dashboard_view(request):
         {
             "maps": maps,
             "upcoming_steps": upcoming_steps,
-            "form": form,
+            "form": WishMapForm(),
+            "spheres": WishCard.LifeSphere.choices,
+            "overall_progress": overall_progress,
         },
     )
 
@@ -176,6 +173,7 @@ def map_editor_view(request, map_id):
             "wish_map": wish_map,
             "cards": cards,
             "card_form": WishCardForm(),
+            "spheres": WishCard.LifeSphere.choices,
         },
     )
 
@@ -189,6 +187,13 @@ def create_card_view(request, map_id):
         card.wish_map = wish_map
         card.z_index = wish_map.cards.count() + 1
         card.save()
+        if card.element_type == WishCard.ElementType.GOAL:
+            CardHistory.objects.create(
+                card=card,
+                title=card.title,
+                description=card.description,
+                note="Цель создана",
+            )
     else:
         for errors in form.errors.values():
             for err in errors:
@@ -232,13 +237,25 @@ def card_detail_api(request, card_id):
         }
         for s in card.steps.order_by("created_at")
     ]
+    history = [
+        {
+            "id": h.id,
+            "title": h.title,
+            "description": h.description,
+            "note": h.note,
+            "created_at": timezone.localtime(h.created_at).strftime("%d.%m %H:%M"),
+        }
+        for h in card.history.order_by("-created_at")[:15]
+    ]
     return JsonResponse({
         "id": card.id,
         "title": card.title,
         "description": card.description,
+        "category": card.category,
+        "status": card.status,
         "progress_percent": card.progress_percent,
         "steps": steps,
-        "status": card.status,
+        "history": history,
     })
 
 @login_required
@@ -290,7 +307,18 @@ def update_step_api(request, step_id):
         if title:
             step.title = title
     if "status" in data and data["status"] in GoalStep.StepStatus.values:
+        old_status = step.status
         step.status = data["status"]
+        if step.status == GoalStep.StepStatus.DONE and old_status != GoalStep.StepStatus.DONE:
+            step.completed_at = timezone.now()
+            CardHistory.objects.create(
+                card=step.card,
+                title=step.card.title,
+                description=step.card.description,
+                note=f"Выполнен шаг: {step.title[:60]}",
+            )
+        elif step.status != GoalStep.StepStatus.DONE:
+            step.completed_at = None
     if "due_date" in data:
         step.due_date = parse_date(data["due_date"]) if data["due_date"] else None
 
@@ -344,18 +372,99 @@ def ai_smart_goal_api(request, card_id):
     return JsonResponse(smart)
 
 
+def _serialize_history(card):
+    return [
+        {
+            "id": h.id,
+            "title": h.title,
+            "description": h.description,
+            "note": h.note,
+            "created_at": timezone.localtime(h.created_at).strftime("%d.%m %H:%M"),
+        }
+        for h in card.history.order_by("-created_at")[:15]
+    ]
+
+
 @login_required
 @require_POST
 def ai_update_card_text_api(request, card_id):
     card = get_object_or_404(WishCard, id=card_id, wish_map__user=request.user)
     data = json.loads(request.body)
-    title = (data.get("title") or "").strip()
-    if title:
-        card.title = title[:100]
-    if "description" in data:
-        card.description = data["description"].strip()
+
+    new_title = (data.get("title") or card.title).strip()[:100]
+    new_desc = data.get("description", card.description).strip()
+    note = (data.get("note") or "Обновление формулировки").strip()
+
+    if new_title != card.title or new_desc != card.description:
+        CardHistory.objects.create(
+            card=card,
+            title=card.title,
+            description=card.description,
+            note=f"До изменения ({note})",
+        )
+
+    card.title = new_title
+    card.description = new_desc
+    if "category" in data and data["category"] in WishCard.LifeSphere.values:
+        card.category = data["category"]
+    card.save(update_fields=["title", "description", "category"])
+
+    return JsonResponse({
+        "title": card.title,
+        "description": card.description,
+        "category": card.category,
+        "category_label": card.get_category_display(),
+        "history": _serialize_history(card),
+    })
+
+
+@login_required
+@require_POST
+def restore_card_history_api(request, card_id, history_id):
+    card = get_object_or_404(WishCard, id=card_id, wish_map__user=request.user)
+    snap = get_object_or_404(CardHistory, id=history_id, card=card)
+
+    CardHistory.objects.create(
+        card=card,
+        title=card.title,
+        description=card.description,
+        note="Перед откатом версии",
+    )
+    card.title = snap.title
+    card.description = snap.description
     card.save(update_fields=["title", "description"])
-    return JsonResponse({"title": card.title, "description": card.description})
+
+    return JsonResponse({
+        "title": card.title,
+        "description": card.description,
+        "history": _serialize_history(card),
+    })
+
+
+@login_required
+@require_POST
+def update_map_bg_api(request, map_id):
+    wish_map = get_object_or_404(WishMap, id=map_id, user=request.user)
+    bg_type = request.POST.get("background_type", wish_map.background_type)
+    bg_value = request.POST.get("background_value", wish_map.background_value)
+    bg_image = request.FILES.get("background_image")
+
+    if bg_image:
+        if bg_image.size > 10 * 1024 * 1024 or bg_image.content_type not in ("image/jpeg", "image/png", "image/webp"):
+            return JsonResponse({"error": "Разрешены JPG/PNG/WebP до 10 МБ."}, status=400)
+        wish_map.background_image = bg_image
+        bg_type = WishMap.BackgroundType.IMAGE
+
+    if bg_type in WishMap.BackgroundType.values:
+        wish_map.background_type = bg_type
+    wish_map.background_value = bg_value
+    wish_map.save()
+
+    return JsonResponse({
+        "background_type": wish_map.background_type,
+        "background_value": wish_map.background_value,
+        "background_image_url": wish_map.background_image.url if wish_map.background_image else "",
+    })
 
 
 @login_required

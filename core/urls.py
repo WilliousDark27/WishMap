@@ -12,6 +12,7 @@ urlpatterns = [
     path("maps/create/", views.create_map_view, name="create_map"),
     path("maps/<int:map_id>/", views.map_editor_view, name="map_editor"),
     path("maps/<int:map_id>/delete/", views.delete_map_view, name="delete_map"),
+    path("maps/<int:map_id>/background/", views.update_map_bg_api, name="update_map_bg_api"),
 
     path("maps/<int:map_id>/cards/create/", views.create_card_view, name="create_card"),
     path("cards/<int:card_id>/transform/", views.transform_card_api, name="transform_card"),
@@ -27,6 +28,7 @@ urlpatterns = [
     path("cards/<int:card_id>/ai/smart/", views.ai_smart_goal_api, name="ai_smart_goal_api"),
     path("cards/<int:card_id>/update-text/", views.ai_update_card_text_api, name="ai_update_card_text_api"),
     path("ai/generate-images/", views.ai_generate_images_api, name="ai_generate_images_api"),
+    path("cards/<int:card_id>/history/<int:history_id>/restore/", views.restore_card_history_api, name="restore_card_history_api"),
     path("cards/<int:card_id>/ai/set-image/", views.ai_set_card_image_api, name="ai_set_card_image_api"),
 
     path("tracker/", views.tracker_view, name="tracker"),

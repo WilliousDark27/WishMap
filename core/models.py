@@ -36,6 +36,22 @@ class WishMap(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
+    @property
+    def progress_percent(self):
+        goals = list(
+            self.cards.filter(element_type=WishCard.ElementType.GOAL).prefetch_related("steps")
+        )
+        if not goals:
+            return 0
+        return round(sum(g.progress_percent for g in goals) / len(goals))
+
+    @property
+    def preview_image_url(self):
+        if self.background_type == self.BackgroundType.IMAGE and self.background_image:
+            return self.background_image.url
+        card_with_img = self.cards.exclude(image="").exclude(image__isnull=True).first()
+        return card_with_img.image.url if card_with_img else ""
+
     def __str__(self):
         return self.title
 
@@ -136,3 +152,16 @@ class GoalStep(models.Model):
     def __str__(self):
         return self.title
 
+class CardHistory(models.Model):
+    card = models.ForeignKey(
+        WishCard,
+        on_delete=models.CASCADE,
+        related_name="history",
+    )
+    title = models.CharField("Заголовок (снимок)", max_length=100, blank=True)
+    description = models.TextField("Описание (снимок)", blank=True)
+    note = models.CharField("Событие", max_length=255)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return f"{self.card} — {self.note}"
