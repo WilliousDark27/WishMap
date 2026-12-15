@@ -24,8 +24,11 @@
         <ul>
             {% for m in maps %}
                 <li>
+                    {% if m.preview_image_url %}
+                        <img src="{{ m.preview_image_url }}" width="60" alt="{{ m.title }}">
+                    {% endif %}
                     <a href="{% url 'map_editor' m.id %}">{{ m.title }}</a>
-                    (элементов: {{ m.cards.count }})
+                    (элементов: {{ m.cards.count }}, прогресс: {{ m.progress_percent }}%)
                     <form method="post" action="{% url 'delete_map' m.id %}" style="display:inline;" onsubmit="return confirm('Удалить карту?');">
                         {% csrf_token %}
                         <button type="submit">Удалить</button>
@@ -49,4 +52,11 @@
     {% else %}
         <p>Активных шагов пока нет.</p>
     {% endif %}
+
+    <h3>7 сфер жизни</h3>
+    <ul>
+        {% for code, label in spheres %}
+            <li>{{ label }}</li>
+        {% endfor %}
+    </ul>
 {% endblock %}

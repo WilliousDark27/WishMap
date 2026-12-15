@@ -68,6 +68,28 @@
         <span id="zoom-label">100%</span>
         <button type="button" id="zoom-in">+</button>
         <button type="button" id="zoom-reset">Сбросить вид</button>
+        <select id="sphere-filter">
+            <option value="">Все сферы</option>
+            {% for code, label in spheres %}
+                <option value="{{ code }}">{{ label }}</option>
+            {% endfor %}
+        </select>
+
+        <button type="button" id="auto-layout-btn">📐 Автокомпоновка</button>
+
+        <details style="display:inline-block;">
+            <summary>🎨 Фон карты</summary>
+            <form id="bg-form" enctype="multipart/form-data">
+                <select name="background_type" id="bg-type">
+                    <option value="color" {% if wish_map.background_type == "color" %}selected{% endif %}>Цвет</option>
+                    <option value="gradient" {% if wish_map.background_type == "gradient" %}selected{% endif %}>Градиент</option>
+                    <option value="image" {% if wish_map.background_type == "image" %}selected{% endif %}>Изображение</option>
+                </select>
+                <input type="text" name="background_value" id="bg-value" value="{{ wish_map.background_value }}" placeholder="#FAFAFD или linear-gradient(...)">
+                <input type="file" name="background_image" id="bg-image" accept="image/*">
+                <button type="submit">Применить фон</button>
+            </form>
+        </details>
     </div>
 
     <details style="margin-bottom: 12px;">
@@ -79,11 +101,13 @@
         </form>
     </details>
 
-    <div class="canvas-viewport" id="canvas-viewport" data-csrf="{{ csrf_token }}">
+    <div class="canvas-viewport" id="canvas-viewport" data-map-id="{{ wish_map.id }}" data-csrf="{{ csrf_token }}">
         <div class="canvas-stage" id="canvas-stage">
             {% for card in cards %}
                 <div class="wish-card"
                      data-id="{{ card.id }}"
+                     data-type="{{ card.element_type }}"
+                     data-category="{{ card.category }}"
                      data-x="{{ card.offset_x }}"
                      data-y="{{ card.offset_y }}"
                      data-w="{{ card.width }}"
@@ -94,17 +118,26 @@
 
                     <div class="wish-card__rotate" title="Потяни, чтобы повернуть">↻</div>
 
-                    <img class="wish-card__img"
-                         src="{% if card.image %}{{ card.image.url }}{% endif %}"
-                         alt="{{ card.title }}"
-                         {% if not card.image %}hidden{% endif %}>
+                    {% if card.element_type != "text" %}
+                        <img class="wish-card__img"
+                             src="{% if card.image %}{{ card.image.url }}{% endif %}"
+                             alt="{{ card.title }}"
+                             {% if not card.image %}hidden{% endif %}>
+                    {% endif %}
 
                     <div>
-                        <strong class="wish-card__title">{{ card.title }}</strong>
+                        {% if card.element_type != "photo" %}
+                            <strong class="wish-card__title">{{ card.title }}</strong>
+                        {% endif %}
+
+                        {% if card.element_type == "text" and card.description %}
+                            <p>{{ card.description }}</p>
+                        {% endif %}
+
                         {% if card.element_type == "goal" %}
                             <div>
                                 <small>
-                                    {{ card.get_category_display }} ·
+                                    <span class="wish-card__category">{{ card.get_category_display }}</span> ·
                                     <span class="wish-card__percent">{{ card.progress_percent }}</span>%
                                     <span class="wish-card__status">
                                         {% if card.status == "achieved" %} · 🏆 Достигнута{% endif %}
@@ -127,10 +160,21 @@
 
 <dialog id="steps-modal" style="padding: 20px; border-radius: 12px; border: 1px solid #ccc; min-width: 320px; max-width: 500px;">
         <div style="display:flex; justify-content:space-between; align-items:center;">
-            <h3 id="modal-card-title" style="margin:0;">Цель</h3>
+            <h3 style="margin:0;">Редактирование цели</h3>
             <button type="button" id="modal-close-btn">✕</button>
         </div>
-        <p id="modal-card-desc"></p>
+
+        <div style="display:flex; flex-direction:column; gap:6px; margin:10px 0;">
+            <input type="text" id="modal-edit-title" placeholder="Название цели">
+            <textarea id="modal-edit-desc" rows="3" placeholder="Описание цели"></textarea>
+            <select id="modal-edit-category">
+                {% for code, label in spheres %}
+                    <option value="{{ code }}">{{ label }}</option>
+                {% endfor %}
+            </select>
+            <button type="button" id="modal-save-text-btn">Сохранить изменения</button>
+        </div>
+
         <p>
             Статус цели:
             <select id="modal-card-status">
@@ -180,11 +224,17 @@
             <input type="date" id="new-step-date">
             <button type="submit">Добавить</button>
         </form>
+
+        <hr>
+            <details>
+                <summary>📜 История версий и событий</summary>
+                <ul id="modal-history-list"></ul>
+            </details>
     </dialog>
 
 {% endblock %}
 
 {% block extra_scripts %}
-    <script src="https://cdn.jsdelivr.net/npm/interactjs/dist/interact.min.js"></script>
+    <script src="{% static 'core/js/interact.min.js' %}"></script>
     <script src="{% static 'core/js/map_editor.js' %}"></script>
 {% endblock %}
