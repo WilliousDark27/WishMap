@@ -147,6 +147,7 @@ class GoalStep(models.Model):
         default=StepStatus.NOT_STARTED,
     )
     due_date = models.DateField("Срок выполнения", blank=True, null=True)
+    completed_at = models.DateTimeField("Выполнен", blank=True, null=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     def __str__(self):

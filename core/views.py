@@ -519,6 +519,11 @@ def ai_set_card_image_api(request, card_id):
 @login_required
 def tracker_view(request):
     status_filter = request.GET.get("status", "")
+    try:
+        week_offset = int(request.GET.get("week", 0))
+    except ValueError:
+        week_offset = 0
+
     steps = (
         GoalStep.objects.filter(card__wish_map__user=request.user)
         .select_related("card", "card__wish_map")
@@ -527,14 +532,31 @@ def tracker_view(request):
     if status_filter in GoalStep.StepStatus.values:
         steps = steps.filter(status=status_filter)
 
-    dated_steps = [s for s in steps if s.due_date is not None]
+    all_steps = list(steps)
+    today = timezone.localdate()
+    monday = today - timedelta(days=today.weekday()) + timedelta(weeks=week_offset)
+
+    week_days = []
+    for i in range(7):
+        day_date = monday + timedelta(days=i)
+        week_days.append({
+            "date": day_date,
+            "iso": day_date.isoformat(),
+            "is_today": day_date == today,
+            "steps": [s for s in all_steps if s.due_date == day_date],
+        })
+
+    unscheduled_steps = [s for s in all_steps if s.due_date is None]
 
     return render(
         request,
         "core/tracker.html",
         {
-            "steps": steps,
-            "dated_steps": dated_steps,
+            "steps": all_steps,
+            "week_days": week_days,
+            "prev_week": week_offset - 1,
+            "next_week": week_offset + 1,
+            "unscheduled_steps": unscheduled_steps,
             "status_filter": status_filter,
             "status_choices": GoalStep.StepStatus.choices,
         },
@@ -554,12 +576,33 @@ def stats_view(request):
     overall_progress = round(sum(g.progress_percent for g in goals) / total_goals) if total_goals else 0
 
     now = timezone.now()
+    today = timezone.localdate()
     done_steps = GoalStep.objects.filter(
         card__wish_map__user=request.user,
         status=GoalStep.StepStatus.DONE,
     )
-    done_week = done_steps.filter(created_at__gte=now - timedelta(days=7)).count()
-    done_month = done_steps.filter(created_at__gte=now - timedelta(days=30)).count()
+    done_week = done_steps.filter(completed_at__gte=now - timedelta(days=7)).count()
+    done_month = done_steps.filter(completed_at__gte=now - timedelta(days=30)).count()
+
+    # Подсчёт Streak (серии дней подряд с выполненными шагами)
+    done_dates = [
+        timezone.localtime(dt).date()
+        for dt in done_steps.filter(completed_at__isnull=False).values_list("completed_at", flat=True)
+    ]
+    done_dates_set = set(done_dates)
+    streak = 0
+    check_day = today if today in done_dates_set else today - timedelta(days=1)
+    while check_day in done_dates_set:
+        streak += 1
+        check_day -= timedelta(days=1)
+
+    # Данные для графика по последним 7 дням
+    daily_labels = []
+    daily_counts = []
+    for i in range(6, -1, -1):
+        d = today - timedelta(days=i)
+        daily_labels.append(d.strftime("%d.%m"))
+        daily_counts.append(done_dates.count(d))
 
     sphere_stats = []
     for code, label in WishCard.LifeSphere.choices:
@@ -573,6 +616,13 @@ def stats_view(request):
             "progress": avg_progress,
         })
 
+    chart_data = {
+        "daily_labels": daily_labels,
+        "daily_counts": daily_counts,
+        "sphere_labels": [s["label"] for s in sphere_stats],
+        "sphere_progress": [s["progress"] for s in sphere_stats],
+    }
+
     return render(
         request,
         "core/stats.html",
@@ -583,6 +633,8 @@ def stats_view(request):
             "done_total": done_steps.count(),
             "done_week": done_week,
             "done_month": done_month,
+            "streak": streak,
             "sphere_stats": sphere_stats,
+            "chart_data": chart_data,
         },
     )

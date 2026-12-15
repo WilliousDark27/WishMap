@@ -2,6 +2,17 @@
 
 {% block title %}Трекер шагов — WishMap{% endblock %}
 
+{% block extra_styles %}
+<style>
+    .calendar-grid { display: grid; grid-template-columns: repeat(7, minmax(140px, 1fr)); gap: 8px; overflow-x: auto; }
+    .calendar-col { border: 1px solid #ccc; padding: 8px; min-height: 160px; background: #fafafa; }
+    .calendar-col--today { border-color: #c93b3b; }
+    .calendar-dropzone { min-height: 100px; display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+    .step-chip { background: #fff; border: 1px solid #bbb; padding: 6px; cursor: grab; font-size: 13px; }
+    .unscheduled-zone { border: 1px dashed #999; padding: 8px; margin-top: 12px; display: flex; gap: 8px; flex-wrap: wrap; min-height: 44px; }
+</style>
+{% endblock %}
+
 {% block content %}
     <h2>Трекер шагов</h2>
 
@@ -13,8 +24,43 @@
         {% endfor %}
     </div>
 
+    <h3>Календарь дедлайнов (перетаскивай задачи по дням)</h3>
+    <div style="margin-bottom: 8px;">
+        <a href="?week={{ prev_week }}{% if status_filter %}&status={{ status_filter }}{% endif %}">← Пред. неделя</a> |
+        <a href="{% url 'tracker' %}{% if status_filter %}?status={{ status_filter }}{% endif %}">Текущая неделя</a> |
+        <a href="?week={{ next_week }}{% if status_filter %}&status={{ status_filter }}{% endif %}">След. неделя →</a>
+    </div>
+
+    <div class="calendar-grid" id="calendar-root" data-csrf="{{ csrf_token }}">
+        {% for day in week_days %}
+            <div class="calendar-col {% if day.is_today %}calendar-col--today{% endif %}">
+                <strong>{{ day.date|date:"D d.m" }}</strong>
+                <div class="calendar-dropzone" data-date="{{ day.iso }}">
+                    {% for step in day.steps %}
+                        <div class="step-chip" draggable="true" data-step-id="{{ step.id }}">
+                            <div>{{ step.title }}</div>
+                            <small>{{ step.card.title }} · {{ step.get_status_display }}</small>
+                        </div>
+                    {% endfor %}
+                </div>
+            </div>
+        {% endfor %}
+    </div>
+
+    <h4>Без срока (можно перетащить на день в календаре):</h4>
+    <div class="calendar-dropzone unscheduled-zone" data-date="">
+        {% for step in unscheduled_steps %}
+            <div class="step-chip" draggable="true" data-step-id="{{ step.id }}">
+                <div>{{ step.title }}</div>
+                <small>{{ step.card.title }}</small>
+            </div>
+        {% endfor %}
+    </div>
+
+    <hr>
+
     <h3>Список всех шагов</h3>
-    <ul data-csrf="{{ csrf_token }}" id="tracker-list">
+    <ul id="tracker-list">
         {% for step in steps %}
             <li>
                 <strong>{{ step.title }}</strong> —
@@ -32,35 +78,46 @@
             <li>Шагов пока нет.</li>
         {% endfor %}
     </ul>
-
-    <hr>
-
-    <h3>По датам (расписание)</h3>
-    {% regroup dated_steps by due_date as date_groups %}
-    {% for group in date_groups %}
-        <h4>{{ group.grouper|date:"d.m.Y" }}</h4>
-        <ul>
-            {% for step in group.list %}
-                <li>{{ step.title }} — {{ step.card.title }} ({{ step.get_status_display }})</li>
-            {% endfor %}
-        </ul>
-    {% empty %}
-        <p>Шагов с указанной датой пока нет.</p>
-    {% endfor %}
 {% endblock %}
 
 {% block extra_scripts %}
 <script>
-    const csrf = document.getElementById("tracker-list").dataset.csrf;
+    const csrf = document.getElementById("calendar-root").dataset.csrf;
+
+    // Смена статуса в списке
     document.querySelectorAll(".tracker-status-select").forEach((sel) => {
         sel.addEventListener("change", async () => {
             await fetch(`/steps/${sel.dataset.stepId}/update/`, {
                 method: "POST",
-                headers: {
-                    "Content-Type": "application/json",
-                    "X-CSRFToken": csrf,
-                },
+                headers: { "Content-Type": "application/json", "X-CSRFToken": csrf },
                 body: JSON.stringify({ status: sel.value }),
+            });
+        });
+    });
+
+    // Перетаскивание шагов по дням календаря
+    let draggedChip = null;
+
+    document.querySelectorAll(".step-chip").forEach((chip) => {
+        chip.addEventListener("dragstart", () => {
+            draggedChip = chip;
+        });
+    });
+
+    document.querySelectorAll(".calendar-dropzone").forEach((zone) => {
+        zone.addEventListener("dragover", (e) => e.preventDefault());
+        zone.addEventListener("drop", async (e) => {
+            e.preventDefault();
+            if (!draggedChip) return;
+            zone.appendChild(draggedChip);
+            const stepId = draggedChip.dataset.stepId;
+            const newDate = zone.dataset.date;
+            draggedChip = null;
+
+            await fetch(`/steps/${stepId}/update/`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json", "X-CSRFToken": csrf },
+                body: JSON.stringify({ due_date: newDate }),
             });
         });
     });
