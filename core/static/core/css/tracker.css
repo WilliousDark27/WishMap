@@ -1,0 +1,60 @@
+.tracker-filter {
+    margin-bottom: 16px;
+}
+
+.tracker-calendar__nav {
+    margin-bottom: 8px;
+}
+
+.tracker-calendar__grid {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(140px, 1fr));
+    gap: 8px;
+    overflow-x: auto;
+}
+
+.tracker-calendar__col {
+    border: 1px solid #ccc;
+    padding: 8px;
+    min-height: 160px;
+    background: #fafafa;
+}
+
+.tracker-calendar__col--today {
+    border-color: #c93b3b;
+}
+
+.tracker-calendar__dropzone {
+    min-height: 100px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-top: 8px;
+}
+
+.step-chip {
+    background: #fff;
+    border: 1px solid #bbb;
+    padding: 6px;
+    cursor: grab;
+    font-size: 13px;
+}
+
+.tracker-unscheduled {
+    border: 1px dashed #999;
+    padding: 8px;
+    margin-top: 12px;
+    display: flex;
+    flex-direction: row;
+    gap: 8px;
+    flex-wrap: wrap;
+    min-height: 44px;
+}
+
+.tracker-list {
+    padding-left: 20px;
+}
+
+.tracker-list__item {
+    margin-bottom: 8px;
+}

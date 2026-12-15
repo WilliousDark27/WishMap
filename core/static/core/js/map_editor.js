@@ -7,7 +7,22 @@ let panX = 0;
 let panY = 0;
 let topZ = 10;
 
+if (viewport.dataset.bgValue) {
+    viewport.style.background = viewport.dataset.bgValue;
+}
+if (viewport.dataset.bgType === "image" && viewport.dataset.bgImage) {
+    viewport.style.backgroundImage = `url("${viewport.dataset.bgImage}")`;
+    viewport.style.backgroundSize = "cover";
+    viewport.style.backgroundPosition = "center";
+}
+
 document.querySelectorAll(".wish-card").forEach((el) => {
+    el.style.left = `${el.dataset.x}px`;
+    el.style.top = `${el.dataset.y}px`;
+    el.style.width = `${el.dataset.w}px`;
+    el.style.height = `${el.dataset.h}px`;
+    el.style.zIndex = el.dataset.z;
+    el.style.transform = `rotate(${el.dataset.rot}deg)`;
     topZ = Math.max(topZ, Number(el.dataset.z) || 1);
 });
 
@@ -178,12 +193,12 @@ function updateCardProgressUI(cardId, percent) {
 
 function renderStepItem(step) {
     const li = document.createElement("li");
-    li.style.cssText = "display:flex; gap:6px; align-items:center; margin-bottom:8px;";
+    li.className = "card-modal__step-item";
 
     const titleInput = document.createElement("input");
     titleInput.type = "text";
     titleInput.value = step.title;
-    titleInput.style.flex = "1";
+    titleInput.className = "card-modal__step-title";
     titleInput.onchange = () => updateStep(step.id, { title: titleInput.value });
 
     const statusSelect = document.createElement("select");
@@ -286,7 +301,7 @@ addStepForm.addEventListener("submit", async (e) => {
 
 
 
-// 5. ИИ-модуль (SMART, картинки, шаги)
+
 const aiSmartBtn = document.getElementById("ai-smart-btn");
 const aiSmartStatus = document.getElementById("ai-smart-status");
 const aiSmartPreview = document.getElementById("ai-smart-preview");
@@ -318,7 +333,7 @@ function resetAiBlocks() {
     imgStyleIndex = 0;
 }
 
-// SMART-улучшение цели
+
 aiSmartBtn.onclick = async () => {
     aiSmartBtn.disabled = true;
     aiSmartStatus.textContent = "Улучшаем (~3-5 сек)...";
@@ -375,9 +390,7 @@ let imgStyleIndex = 0;
 function appendGeneratedImage(dataUrl, targetCardId) {
     const img = document.createElement("img");
     img.src = dataUrl;
-    img.width = 110;
-    img.style.cursor = "pointer";
-    img.style.marginRight = "8px";
+    img.className = "card-modal__ai-img-thumb";
     img.title = "Выбрать эту картинку";
     img.onclick = async () => {
         aiImgStatus.textContent = "Сохраняем...";
@@ -472,7 +485,7 @@ aiImgMoreBtn.onclick = async () => {
     }
 };
 
-// Генерация 3-5 шагов
+
 async function acceptSuggestedStep(title, dueDate, liElement) {
     const res = await fetch(`/cards/${activeCardId}/steps/create/`, {
         method: "POST",
@@ -574,20 +587,19 @@ document.getElementById("modal-card-status").onchange = async (e) => {
 
 
 
-// 6. Ручное сохранение текста и сферы + История с откатом
 function renderHistory(historyList) {
     const ul = document.getElementById("modal-history-list");
     ul.innerHTML = "";
     historyList.forEach((h) => {
         const li = document.createElement("li");
-        li.style.marginBottom = "6px";
+        li.className = "card-modal__history-item";
         li.textContent = `${h.created_at} — ${h.note} `;
 
         if (h.title) {
             const btn = document.createElement("button");
             btn.type = "button";
             btn.textContent = "Откатить";
-            btn.style.fontSize = "11px";
+            btn.className = "card-modal__history-btn";
             btn.onclick = async () => {
                 const res = await fetch(`/cards/${activeCardId}/history/${h.id}/restore/`, {
                     method: "POST",
@@ -632,21 +644,15 @@ document.getElementById("modal-save-text-btn").onclick = async () => {
     }
 };
 
-// 7. Фильтр по сферам на холсте и Умная автокомпоновка
 document.getElementById("sphere-filter").onchange = (e) => {
     const selected = e.target.value;
     document.querySelectorAll(".wish-card").forEach((el) => {
-        if (!selected || el.dataset.category === selected) {
-            el.style.opacity = "1";
-        } else {
-            el.style.opacity = "0.2";
-        }
+        el.classList.toggle("wish-card--dimmed", Boolean(selected && el.dataset.category !== selected));
     });
 };
 
 document.getElementById("auto-layout-btn").onclick = () => {
     const cards = Array.from(document.querySelectorAll(".wish-card"));
-    // Группируем по сфере, чтобы одинаковые сферы стояли рядом
     cards.sort((a, b) => (a.dataset.category || "").localeCompare(b.dataset.category || ""));
 
     const cols = 3;
@@ -678,7 +684,7 @@ document.getElementById("auto-layout-btn").onclick = () => {
     });
 };
 
-// 8. Смена фона карты без перезагрузки
+
 document.getElementById("bg-form").onsubmit = async (e) => {
     e.preventDefault();
     const mapId = viewport.dataset.mapId;

@@ -1,22 +1,16 @@
 {% extends "core/base.html" %}
+{% load static %}
 
 {% block title %}Трекер шагов — WishMap{% endblock %}
 
 {% block extra_styles %}
-<style>
-    .calendar-grid { display: grid; grid-template-columns: repeat(7, minmax(140px, 1fr)); gap: 8px; overflow-x: auto; }
-    .calendar-col { border: 1px solid #ccc; padding: 8px; min-height: 160px; background: #fafafa; }
-    .calendar-col--today { border-color: #c93b3b; }
-    .calendar-dropzone { min-height: 100px; display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
-    .step-chip { background: #fff; border: 1px solid #bbb; padding: 6px; cursor: grab; font-size: 13px; }
-    .unscheduled-zone { border: 1px dashed #999; padding: 8px; margin-top: 12px; display: flex; gap: 8px; flex-wrap: wrap; min-height: 44px; }
-</style>
+    <link rel="stylesheet" href="{% static 'core/css/tracker.css' %}">
 {% endblock %}
 
 {% block content %}
     <h2>Трекер шагов</h2>
 
-    <div>
+    <div class="tracker-filter">
         Фильтр:
         <a href="{% url 'tracker' %}">Все</a> |
         {% for code, label in status_choices %}
@@ -25,17 +19,17 @@
     </div>
 
     <h3>Календарь дедлайнов (перетаскивай задачи по дням)</h3>
-    <div style="margin-bottom: 8px;">
+    <div class="tracker-calendar__nav">
         <a href="?week={{ prev_week }}{% if status_filter %}&status={{ status_filter }}{% endif %}">← Пред. неделя</a> |
         <a href="{% url 'tracker' %}{% if status_filter %}?status={{ status_filter }}{% endif %}">Текущая неделя</a> |
         <a href="?week={{ next_week }}{% if status_filter %}&status={{ status_filter }}{% endif %}">След. неделя →</a>
     </div>
 
-    <div class="calendar-grid" id="calendar-root" data-csrf="{{ csrf_token }}">
+    <div class="tracker-calendar__grid" id="calendar-root" data-csrf="{{ csrf_token }}">
         {% for day in week_days %}
-            <div class="calendar-col {% if day.is_today %}calendar-col--today{% endif %}">
+            <div class="tracker-calendar__col {% if day.is_today %}tracker-calendar__col--today{% endif %}">
                 <strong>{{ day.date|date:"D d.m" }}</strong>
-                <div class="calendar-dropzone" data-date="{{ day.iso }}">
+                <div class="tracker-calendar__dropzone calendar-dropzone" data-date="{{ day.iso }}">
                     {% for step in day.steps %}
                         <div class="step-chip" draggable="true" data-step-id="{{ step.id }}">
                             <div>{{ step.title }}</div>
@@ -48,7 +42,7 @@
     </div>
 
     <h4>Без срока (можно перетащить на день в календаре):</h4>
-    <div class="calendar-dropzone unscheduled-zone" data-date="">
+    <div class="tracker-calendar__dropzone tracker-unscheduled calendar-dropzone" data-date="">
         {% for step in unscheduled_steps %}
             <div class="step-chip" draggable="true" data-step-id="{{ step.id }}">
                 <div>{{ step.title }}</div>
@@ -60,9 +54,9 @@
     <hr>
 
     <h3>Список всех шагов</h3>
-    <ul id="tracker-list">
+    <ul class="tracker-list" id="tracker-list">
         {% for step in steps %}
-            <li>
+            <li class="tracker-list__item">
                 <strong>{{ step.title }}</strong> —
                 цель «<a href="{% url 'map_editor' step.card.wish_map_id %}">{{ step.card.title }}</a>»
                 ({{ step.card.wish_map.title }})
@@ -84,7 +78,6 @@
 <script>
     const csrf = document.getElementById("calendar-root").dataset.csrf;
 
-    // Смена статуса в списке
     document.querySelectorAll(".tracker-status-select").forEach((sel) => {
         sel.addEventListener("change", async () => {
             await fetch(`/steps/${sel.dataset.stepId}/update/`, {
@@ -95,7 +88,6 @@
         });
     });
 
-    // Перетаскивание шагов по дням календаря
     let draggedChip = null;
 
     document.querySelectorAll(".step-chip").forEach((chip) => {

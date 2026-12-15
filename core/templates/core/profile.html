@@ -1,21 +1,31 @@
 {% extends "core/base.html" %}
+{% load static %}
 
 {% block title %}Профиль — WishMap{% endblock %}
 
+{% block extra_styles %}
+    <link rel="stylesheet" href="{% static 'core/css/profile.css' %}">
+{% endblock %}
+
 {% block content %}
-    <h2>Профиль</h2>
-    <p>Email: {{ request.user.email }}</p>
+    <section class="profile__section">
+        <h2>Профиль</h2>
+        <p>Email: {{ request.user.email }}</p>
 
-    <form method="post" action="{% url 'delete_account' %}" onsubmit="return confirm('Удалить аккаунт и все карты безвозвратно?');">
-        {% csrf_token %}
-        <button type="submit">Удалить аккаунт</button>
-    </form>
+        <form method="post" action="{% url 'delete_account' %}" onsubmit="return confirm('Удалить аккаунт и все карты безвозвратно?');">
+            {% csrf_token %}
+            <button type="submit">Удалить аккаунт</button>
+        </form>
+    </section>
 
-    <h3>Сменить пароль</h3>
-    <form method="post">
-        {% csrf_token %}
-        {{ password_form.as_p }}
-        <button type="submit">Обновить пароль</button>
-    </form>
     <hr>
+
+    <section class="profile__section">
+        <h3>Сменить пароль</h3>
+        <form class="profile__form" method="post">
+            {% csrf_token %}
+            {{ password_form.as_p }}
+            <button type="submit">Обновить пароль</button>
+        </form>
+    </section>
 {% endblock %}

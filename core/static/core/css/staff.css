@@ -1,0 +1,15 @@
+.staff__summary {
+    padding-left: 20px;
+    margin-bottom: 20px;
+}
+
+.staff-table {
+    width: 100%;
+    max-width: 900px;
+}
+
+.staff-table__cell {
+    border: 1px solid #ccc;
+    padding: 6px 10px;
+    text-align: left;
+}

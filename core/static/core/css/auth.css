@@ -1,0 +1,14 @@
+.auth-section {
+    max-width: 400px;
+}
+
+.auth-form p {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    margin-bottom: 12px;
+}
+
+.auth-section__footer {
+    margin-top: 12px;
+}

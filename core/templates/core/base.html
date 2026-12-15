@@ -1,5 +1,4 @@
 {% load static %}
-
 <!DOCTYPE html>
 <html lang="ru">
 <head>
@@ -12,40 +11,39 @@
     {% block extra_styles %}{% endblock %}
 </head>
 <body>
-    <header>
-        <h1><a href="{% url 'dashboard' %}">WishMap</a></h1>
-        <nav>
+    <header class="site-header">
+        <h1 class="site-header__title"><a href="{% url 'dashboard' %}">WishMap</a></h1>
+        <nav class="site-nav">
             {% if request.user.is_authenticated %}
-                <span>{{ request.user.email }}</span> |
-                <a href="{% url 'dashboard' %}">Дашборд</a> |
-                <a href="{% url 'tracker' %}">Трекер шагов</a> |
-                <a href="{% url 'stats' %}">Статистика</a> |
-                <a href="{% url 'profile' %}">Профиль</a> |
+                <span class="site-nav__user">{{ request.user.email }}</span>
+                <a class="site-nav__link" href="{% url 'dashboard' %}">Дашборд</a>
+                <a class="site-nav__link" href="{% url 'tracker' %}">Трекер шагов</a>
+                <a class="site-nav__link" href="{% url 'stats' %}">Статистика</a>
+                <a class="site-nav__link" href="{% url 'profile' %}">Профиль</a>
                 {% if request.user.is_staff %}
-                    <a href="{% url 'staff_dashboard' %}">Админ-панель</a> |
+                    <a class="site-nav__link" href="{% url 'staff_dashboard' %}">Админ-панель</a>
                 {% endif %}
-                <form method="post" action="{% url 'logout' %}" style="display:inline;">
+                <form class="inline-form" method="post" action="{% url 'logout' %}">
                     {% csrf_token %}
                     <button type="submit">Выйти</button>
                 </form>
             {% else %}
-                <a href="{% url 'login' %}">Вход</a> |
-                <a href="{% url 'register' %}">Регистрация</a>
+                <a class="site-nav__link" href="{% url 'login' %}">Вход</a>
+                <a class="site-nav__link" href="{% url 'register' %}">Регистрация</a>
             {% endif %}
         </nav>
     </header>
 
-    <main>
+    <main class="page-main">
         {% if messages %}
-            <ul>
+            <ul class="messages">
                 {% for message in messages %}
-                    <li>{{ message }}</li>
+                    <li class="messages__item">{{ message }}</li>
                 {% endfor %}
             </ul>
         {% endif %}
 
-        {% block content %}
-        {% endblock %}
+        {% block content %}{% endblock %}
     </main>
 
     {% block extra_scripts %}{% endblock %}

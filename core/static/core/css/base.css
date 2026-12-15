@@ -1,0 +1,67 @@
+body {
+    font-family: system-ui, -apple-system, sans-serif;
+    line-height: 1.5;
+    padding: 16px;
+}
+
+h1, h2, h3, h4 {
+    font-weight: 700;
+    margin-bottom: 10px;
+}
+
+h1 { font-size: 24px; }
+h2 { font-size: 20px; }
+h3 { font-size: 16px; }
+
+p {
+    margin-bottom: 10px;
+}
+
+input, select, textarea, button {
+    font-family: inherit;
+    font-size: 14px;
+    padding: 4px 8px;
+    border: 1px solid #999;
+}
+
+button {
+    cursor: pointer;
+    background: #f3f3f3;
+}
+
+.inline-form {
+    display: inline;
+}
+
+.site-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px;
+    padding-bottom: 12px;
+    margin-bottom: 16px;
+    border-bottom: 1px solid #ccc;
+}
+
+.site-header__title {
+    margin: 0;
+}
+
+.site-nav {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+.messages {
+    list-style: none;
+    margin-bottom: 16px;
+}
+
+.messages__item {
+    padding: 8px 12px;
+    border: 1px solid #999;
+    margin-bottom: 6px;
+}

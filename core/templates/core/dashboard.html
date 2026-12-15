@@ -1,62 +1,74 @@
 {% extends "core/base.html" %}
 {% load static %}
 
+{% block title %}Дашборд — WishMap{% endblock %}
+
 {% block extra_styles %}
-    <link rel="stylesheet" href="{% static 'core/css/main.css' %}">
+    <link rel="stylesheet" href="{% static 'core/css/dashboard.css' %}">
 {% endblock %}
 
 {% block content %}
-    <p>Общий прогресс по всем целям: <strong>{{ overall_progress }}%</strong></p>
+    <div class="dashboard">
+        <p>Общий прогресс по всем целям: <strong>{{ overall_progress }}%</strong></p>
 
-    <h2>Мои карты желаний</h2>
+        <h2>Мои карты желаний</h2>
 
-    <h3>Создать новую карту</h3>
-    <form method="post" action="{% url 'create_map' %}" enctype="multipart/form-data">
-        {% csrf_token %}
-        {{ form.as_p }}
-        <button type="submit">Создать карту</button>
-    </form>
+        <section class="dashboard__section">
+            <h3>Создать новую карту</h3>
+            <form class="map-form" method="post" action="{% url 'create_map' %}" enctype="multipart/form-data">
+                {% csrf_token %}
+                {{ form.as_p }}
+                <button type="submit">Создать карту</button>
+            </form>
+        </section>
 
-    <hr>
+        <hr>
 
-    <h3>Список карт</h3>
-    {% if maps %}
-        <ul>
-            {% for m in maps %}
-                <li>
-                    {% if m.preview_image_url %}
-                        <img src="{{ m.preview_image_url }}" width="60" alt="{{ m.title }}">
-                    {% endif %}
-                    <a href="{% url 'map_editor' m.id %}">{{ m.title }}</a>
-                    (элементов: {{ m.cards.count }}, прогресс: {{ m.progress_percent }}%)
-                    <form method="post" action="{% url 'delete_map' m.id %}" style="display:inline;" onsubmit="return confirm('Удалить карту?');">
-                        {% csrf_token %}
-                        <button type="submit">Удалить</button>
-                    </form>
-                </li>
-            {% endfor %}
-        </ul>
-    {% else %}
-        <p>Пока нет ни одной карты.</p>
-    {% endif %}
+        <section class="dashboard__section">
+            <h3>Список карт</h3>
+            {% if maps %}
+                <ul class="map-list">
+                    {% for m in maps %}
+                        <li class="map-list__item">
+                            {% if m.preview_image_url %}
+                                <img class="map-list__preview" src="{{ m.preview_image_url }}" alt="{{ m.title }}">
+                            {% endif %}
+                            <a href="{% url 'map_editor' m.id %}">{{ m.title }}</a>
+                            (элементов: {{ m.cards.count }}, прогресс: {{ m.progress_percent }}%)
+                            <form class="inline-form" method="post" action="{% url 'delete_map' m.id %}" onsubmit="return confirm('Удалить карту?');">
+                                {% csrf_token %}
+                                <button type="submit">Удалить</button>
+                            </form>
+                        </li>
+                    {% endfor %}
+                </ul>
+            {% else %}
+                <p>Пока нет ни одной карты.</p>
+            {% endif %}
+        </section>
 
-    <hr>
+        <hr>
 
-    <h3>Ближайшие шаги</h3>
-    {% if upcoming_steps %}
-        <ul>
-            {% for step in upcoming_steps %}
-                <li>{{ step.title }} — цель «{{ step.card.title }}» ({{ step.card.wish_map.title }})</li>
-            {% endfor %}
-        </ul>
-    {% else %}
-        <p>Активных шагов пока нет.</p>
-    {% endif %}
+        <section class="dashboard__section">
+            <h3>Ближайшие шаги</h3>
+            {% if upcoming_steps %}
+                <ul class="steps-preview">
+                    {% for step in upcoming_steps %}
+                        <li class="steps-preview__item">{{ step.title }} — цель «{{ step.card.title }}» ({{ step.card.wish_map.title }})</li>
+                    {% endfor %}
+                </ul>
+            {% else %}
+                <p>Активных шагов пока нет.</p>
+            {% endif %}
+        </section>
 
-    <h3>7 сфер жизни</h3>
-    <ul>
-        {% for code, label in spheres %}
-            <li>{{ label }}</li>
-        {% endfor %}
-    </ul>
+        <section class="dashboard__section">
+            <h3>7 сфер жизни</h3>
+            <ul class="spheres-list">
+                {% for code, label in spheres %}
+                    <li class="spheres-list__item">{{ label }}</li>
+                {% endfor %}
+            </ul>
+        </section>
+    </div>
 {% endblock %}

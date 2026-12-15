@@ -1,0 +1,27 @@
+.dashboard__section {
+    margin-bottom: 20px;
+}
+
+.map-form p {
+    margin-bottom: 8px;
+}
+
+.map-list,
+.steps-preview,
+.spheres-list {
+    padding-left: 20px;
+}
+
+.map-list__item,
+.steps-preview__item,
+.spheres-list__item {
+    margin-bottom: 8px;
+}
+
+.map-list__preview {
+    width: 60px;
+    height: 40px;
+    object-fit: cover;
+    vertical-align: middle;
+    margin-right: 8px;
+}
