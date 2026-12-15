@@ -11,7 +11,7 @@ from PIL import Image
 BASE_URL = "https://api.giga.chat/v1"
 SCOPE = os.environ.get("GIGACHAT_SCOPE", "GIGACHAT_API_PERS")
 TEXT_MODEL = os.environ.get("GIGACHAT_MODEL_TEXT", "GigaChat-3-Ultra")
-IMAGE_MODEL = os.environ.get("GIGACHAT_MODEL_IMAGE", "GigaChat-2")
+IMAGE_MODEL = os.environ.get("GIGACHAT_MODEL_IMAGE", "GigaChat-3-Lightning")
 
 
 def _get_client(model: str) -> GigaChat:
