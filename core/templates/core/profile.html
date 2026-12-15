@@ -10,4 +10,12 @@
         {% csrf_token %}
         <button type="submit">Удалить аккаунт</button>
     </form>
+
+    <h3>Сменить пароль</h3>
+    <form method="post">
+        {% csrf_token %}
+        {{ password_form.as_p }}
+        <button type="submit">Обновить пароль</button>
+    </form>
+    <hr>
 {% endblock %}

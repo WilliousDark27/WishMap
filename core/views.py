@@ -8,6 +8,9 @@ from django.http import JsonResponse
 from django.utils.dateparse import parse_date
 from django.core.files.base import ContentFile
 from django.utils import timezone
+from django.contrib.auth import update_session_auth_hash
+from django.contrib.auth.forms import PasswordChangeForm
+from django.db.models import Count
 
 import json
 import base64
@@ -638,3 +641,52 @@ def stats_view(request):
             "chart_data": chart_data,
         },
     )
+
+
+@login_required
+def profile_view(request):
+    password_form = PasswordChangeForm(request.user, request.POST or None)
+    if request.method == "POST" and password_form.is_valid():
+        user = password_form.save()
+        update_session_auth_hash(request, user)  # чтобы после смены пароля не разлогинило
+        messages.success(request, "Пароль успешно изменён.")
+        return redirect("profile")
+    return render(request, "core/profile.html", {"password_form": password_form})
+
+
+@login_required
+def staff_dashboard_view(request):
+    if not request.user.is_staff:
+        messages.error(request, "Доступ только для администратора.")
+        return redirect("dashboard")
+
+    users = User.objects.annotate(maps_count=Count("maps")).order_by("-date_joined")
+    summary = {
+        "users_count": users.count(),
+        "maps_count": WishMap.objects.count(),
+        "goals_count": WishCard.objects.filter(element_type=WishCard.ElementType.GOAL).count(),
+        "done_steps_count": GoalStep.objects.filter(status=GoalStep.StepStatus.DONE).count(),
+    }
+    return render(request, "core/staff.html", {"users": users, "summary": summary})
+
+
+@login_required
+@require_POST
+def staff_toggle_user_view(request, user_id):
+    if not request.user.is_staff:
+        return redirect("dashboard")
+
+    target_user = get_object_or_404(User, id=user_id)
+    if target_user == request.user:
+        messages.error(request, "Нельзя заблокировать или снять права с самого себя.")
+        return redirect("staff_dashboard")
+
+    action = request.POST.get("action")
+    if action == "toggle_active":
+        target_user.is_active = not target_user.is_active
+        target_user.save(update_fields=["is_active"])
+    elif action == "toggle_staff":
+        target_user.is_staff = not target_user.is_staff
+        target_user.save(update_fields=["is_staff"])
+
+    return redirect("staff_dashboard")

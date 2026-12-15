@@ -33,4 +33,7 @@ urlpatterns = [
 
     path("tracker/", views.tracker_view, name="tracker"),
     path("stats/", views.stats_view, name="stats"),
+
+    path("staff/", views.staff_dashboard_view, name="staff_dashboard"),
+    path("staff/users/<int:user_id>/toggle/", views.staff_toggle_user_view, name="staff_toggle_user"),
 ]
