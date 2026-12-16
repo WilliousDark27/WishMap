@@ -1,7 +1,7 @@
 {% extends "core/base.html" %}
 {% load static %}
 
-{% block title %}Панель администратора — WishMap{% endblock %}
+{% block title %}Панель администратора — WishMap AI{% endblock %}
 
 {% block extra_styles %}
     <link rel="stylesheet" href="{% static 'core/css/staff.css' %}">
@@ -10,56 +10,85 @@
 {% block content %}
     <h2>Панель администратора</h2>
 
-    <h3>Общая сводка</h3>
-    <ul class="staff__summary">
-        <li>Пользователей: <strong>{{ summary.users_count }}</strong></li>
-        <li>Карт желаний: <strong>{{ summary.maps_count }}</strong></li>
-        <li>Целей: <strong>{{ summary.goals_count }}</strong></li>
-        <li>Выполнено шагов: <strong>{{ summary.done_steps_count }}</strong></li>
-    </ul>
+    <div class="staff-kpis">
+        <div class="staff-kpi glass-card">
+            <div class="staff-kpi__label">Пользователей</div>
+            <div class="staff-kpi__value">{{ summary.users_count }}</div>
+        </div>
+        <div class="staff-kpi glass-card">
+            <div class="staff-kpi__label">Карт желаний</div>
+            <div class="staff-kpi__value">{{ summary.maps_count }}</div>
+        </div>
+        <div class="staff-kpi glass-card">
+            <div class="staff-kpi__label">Целей</div>
+            <div class="staff-kpi__value">{{ summary.goals_count }}</div>
+        </div>
+        <div class="staff-kpi glass-card">
+            <div class="staff-kpi__label">Выполнено шагов</div>
+            <div class="staff-kpi__value">{{ summary.done_steps_count }}</div>
+        </div>
+    </div>
 
-    <h3>Пользователи</h3>
-    <table class="staff-table">
-        <thead>
-            <tr>
-                <th class="staff-table__cell">ID</th>
-                <th class="staff-table__cell">Email / Username</th>
-                <th class="staff-table__cell">Карт</th>
-                <th class="staff-table__cell">Роль</th>
-                <th class="staff-table__cell">Статус</th>
-                <th class="staff-table__cell">Действия</th>
-            </tr>
-        </thead>
-        <tbody>
-            {% for u in users %}
-                <tr>
-                    <td class="staff-table__cell">{{ u.id }}</td>
-                    <td class="staff-table__cell">{{ u.email|default:u.username }}</td>
-                    <td class="staff-table__cell">{{ u.maps_count }}</td>
-                    <td class="staff-table__cell">{% if u.is_staff %}Админ{% else %}Пользователь{% endif %}</td>
-                    <td class="staff-table__cell">{% if u.is_active %}Активен{% else %}Заблокирован{% endif %}</td>
-                    <td class="staff-table__cell">
-                        {% if u != request.user %}
-                            <form class="inline-form" method="post" action="{% url 'staff_toggle_user' u.id %}">
-                                {% csrf_token %}
-                                <input type="hidden" name="action" value="toggle_active">
-                                <button type="submit">
-                                    {% if u.is_active %}Заблокировать{% else %}Разблокировать{% endif %}
-                                </button>
-                            </form>
-                            <form class="inline-form" method="post" action="{% url 'staff_toggle_user' u.id %}">
-                                {% csrf_token %}
-                                <input type="hidden" name="action" value="toggle_staff">
-                                <button type="submit">
-                                    {% if u.is_staff %}Снять админа{% else %}Сделать админом{% endif %}
-                                </button>
-                            </form>
-                        {% else %}
-                            Это вы
-                        {% endif %}
-                    </td>
-                </tr>
-            {% endfor %}
-        </tbody>
-    </table>
+    <section class="staff-panel glass-card">
+        <h3>Управление пользователями</h3>
+        <div class="staff-table-wrap">
+            <table class="staff-table">
+                <thead>
+                    <tr>
+                        <th class="staff-table__cell staff-table__head">ID</th>
+                        <th class="staff-table__cell staff-table__head">Email</th>
+                        <th class="staff-table__cell staff-table__head">Карт</th>
+                        <th class="staff-table__cell staff-table__head">Роль</th>
+                        <th class="staff-table__cell staff-table__head">Статус</th>
+                        <th class="staff-table__cell staff-table__head">Действия</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for u in users %}
+                        <tr>
+                            <td class="staff-table__cell">{{ u.id }}</td>
+                            <td class="staff-table__cell">{{ u.email|default:u.username }}</td>
+                            <td class="staff-table__cell">{{ u.maps_count }}</td>
+                            <td class="staff-table__cell">
+                                {% if u.is_staff %}
+                                    <span class="status-pill status-pill--admin">Админ</span>
+                                {% else %}
+                                    <span class="status-pill status-pill--user">Пользователь</span>
+                                {% endif %}
+                            </td>
+                            <td class="staff-table__cell">
+                                {% if u.is_active %}
+                                    <span class="status-pill status-pill--ok">Активен</span>
+                                {% else %}
+                                    <span class="status-pill status-pill--blocked">Заблокирован</span>
+                                {% endif %}
+                            </td>
+                            <td class="staff-table__cell">
+                                {% if u != request.user %}
+                                    <div class="staff-table__actions">
+                                        <form class="inline-form" method="post" action="{% url 'staff_toggle_user' u.id %}">
+                                            {% csrf_token %}
+                                            <input type="hidden" name="action" value="toggle_active">
+                                            <button class="btn btn--ghost btn--sm" type="submit">
+                                                {% if u.is_active %}Заблокировать{% else %}Разблокировать{% endif %}
+                                            </button>
+                                        </form>
+                                        <form class="inline-form" method="post" action="{% url 'staff_toggle_user' u.id %}">
+                                            {% csrf_token %}
+                                            <input type="hidden" name="action" value="toggle_staff">
+                                            <button class="btn btn--ghost btn--sm" type="submit">
+                                                {% if u.is_staff %}Снять админа{% else %}Сделать админом{% endif %}
+                                            </button>
+                                        </form>
+                                    </div>
+                                {% else %}
+                                    Это вы
+                                {% endif %}
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </section>
 {% endblock %}

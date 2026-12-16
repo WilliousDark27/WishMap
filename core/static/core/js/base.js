@@ -36,3 +36,7 @@ document.querySelectorAll("#toast-container .toast").forEach((toast) => {
         setTimeout(() => toast.remove(), 250);
     }, 4000);
 });
+
+document.querySelectorAll(".progress-track__fill[data-progress]").forEach((el) => {
+    el.style.width = `${el.dataset.progress}%`;
+});
