@@ -1,7 +1,7 @@
 {% extends "core/base.html" %}
 {% load static %}
 
-{% block title %}Статистика — WishMap{% endblock %}
+{% block title %}Статистика — WishMap AI{% endblock %}
 
 {% block extra_styles %}
     <link rel="stylesheet" href="{% static 'core/css/stats.css' %}">
@@ -10,23 +10,56 @@
 {% block content %}
     <h2>Статистика прогресса</h2>
 
-    <ul class="stats__summary">
-        <li class="stats__summary-item">🔥 Серия активности (Streak): <strong>{{ streak }} дн.</strong></li>
-        <li class="stats__summary-item">Всего целей: <strong>{{ total_goals }}</strong> (достигнуто: {{ achieved_goals }})</li>
-        <li class="stats__summary-item">Общий прогресс: <strong>{{ overall_progress }}%</strong></li>
-        <li class="stats__summary-item">Выполнено шагов: всего <strong>{{ done_total }}</strong> · за 7 дней: <strong>{{ done_week }}</strong> · за 30 дней: <strong>{{ done_month }}</strong></li>
-    </ul>
-
-    <div class="stats__charts">
-        <div class="stats__chart-card">
-            <h4>Выполненные шаги за последние 7 дней</h4>
-            <canvas id="dailyChart"></canvas>
+    <div class="stats-kpis">
+        <div class="stats-kpi glass-card">
+            <div class="stats-kpi__label">Серия активности (Streak)</div>
+            <div class="stats-kpi__value">🔥 {{ streak }} дн.</div>
+            <div class="stats-kpi__sub">Дней подряд с шагами</div>
         </div>
-        <div class="stats__chart-card">
-            <h4>Прогресс по 7 сферам жизни (%)</h4>
-            <canvas id="spheresChart"></canvas>
+        <div class="stats-kpi glass-card">
+            <div class="stats-kpi__label">Общий прогресс</div>
+            <div class="stats-kpi__value">{{ overall_progress }}%</div>
+            <div class="stats-kpi__sub">Целей: {{ total_goals }} (достигнуто {{ achieved_goals }})</div>
+        </div>
+        <div class="stats-kpi glass-card">
+            <div class="stats-kpi__label">Шагов за 7 дней</div>
+            <div class="stats-kpi__value">{{ done_week }}</div>
+            <div class="stats-kpi__sub">За 30 дней: {{ done_month }}</div>
+        </div>
+        <div class="stats-kpi glass-card">
+            <div class="stats-kpi__label">Всего выполнено</div>
+            <div class="stats-kpi__value">{{ done_total }}</div>
+            <div class="stats-kpi__sub">Шагов закрыто за всё время</div>
         </div>
     </div>
+
+    <div class="stats-charts">
+        <section class="stats-chart-card glass-card">
+            <h3>Активность за последние 7 дней</h3>
+            <canvas id="dailyChart"></canvas>
+        </section>
+        <section class="stats-chart-card glass-card">
+            <h3>Прогресс по 7 сферам жизни (%)</h3>
+            <canvas id="spheresChart"></canvas>
+        </section>
+    </div>
+
+    <section class="stats-spheres glass-card">
+        <h3>Детализация по сферам</h3>
+        <ul class="stats-spheres__list">
+            {% for s in sphere_stats %}
+                <li class="stats-spheres__item">
+                    <div class="stats-spheres__row">
+                        <span class="sphere-badge sphere-badge--{{ s.code }}">{{ s.label }}</span>
+                        <span class="stats-spheres__val">Целей: {{ s.goals_count }} · {{ s.progress }}%</span>
+                    </div>
+                    <div class="progress-track">
+                        <div class="progress-track__fill" data-progress="{{ s.progress }}"></div>
+                    </div>
+                </li>
+            {% endfor %}
+        </ul>
+    </section>
 
     {{ chart_data|json_script:"stats-chart-data" }}
 {% endblock %}
@@ -40,18 +73,34 @@
         type: "bar",
         data: {
             labels: chartData.daily_labels,
-            datasets: [{ label: "Выполнено шагов", data: chartData.daily_counts }]
+            datasets: [{
+                label: "Выполнено шагов",
+                data: chartData.daily_counts,
+                backgroundColor: "#E11D48",
+                borderRadius: 8
+            }]
         },
-        options: { scales: { y: { beginAtZero: true, ticks: { stepSize: 1 } } } }
+        options: {
+            plugins: { legend: { display: false } },
+            scales: { y: { beginAtZero: true, ticks: { stepSize: 1 } } }
+        }
     });
 
     new Chart(document.getElementById("spheresChart"), {
         type: "bar",
         data: {
             labels: chartData.sphere_labels,
-            datasets: [{ label: "Прогресс (%)", data: chartData.sphere_progress }]
+            datasets: [{
+                label: "Прогресс (%)",
+                data: chartData.sphere_progress,
+                backgroundColor: "#FF2E63",
+                borderRadius: 8
+            }]
         },
-        options: { scales: { y: { beginAtZero: true, max: 100 } } }
+        options: {
+            plugins: { legend: { display: false } },
+            scales: { y: { beginAtZero: true, max: 100 } }
+        }
     });
 </script>
 {% endblock %}

@@ -452,7 +452,7 @@ def update_map_bg_api(request, map_id):
     bg_value = request.POST.get("background_value", wish_map.background_value)
     bg_image = request.FILES.get("background_image")
 
-    if bg_image:
+    if bg_image and bg_type == WishMap.BackgroundType.IMAGE:
         if bg_image.size > 10 * 1024 * 1024 or bg_image.content_type not in ("image/jpeg", "image/png", "image/webp"):
             return JsonResponse({"error": "Разрешены JPG/PNG/WebP до 10 МБ."}, status=400)
         wish_map.background_image = bg_image

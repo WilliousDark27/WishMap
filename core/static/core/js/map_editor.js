@@ -6,6 +6,7 @@ let zoom = 1;
 let panX = 0;
 let panY = 0;
 let topZ = 10;
+let isDraggingCard = false;
 
 if (viewport.dataset.bgValue) {
     viewport.style.background = viewport.dataset.bgValue;
@@ -50,12 +51,14 @@ function saveCardTransform(el) {
     });
 }
 
-
 interact(".wish-card")
     .draggable({
-        ignoreFrom: "button, .wish-card__rotate",
+        ignoreFrom: "button, select, input, a, .wish-card__rotate",
         listeners: {
             start(event) {
+                isDraggingCard = true;
+                const inner = event.target.querySelector(".wish-card__inner");
+                if (inner) inner.style.transform = "";
                 topZ += 1;
                 event.target.dataset.z = topZ;
                 event.target.style.zIndex = topZ;
@@ -70,13 +73,14 @@ interact(".wish-card")
                 el.style.top = `${y}px`;
             },
             end(event) {
+                isDraggingCard = false;
                 saveCardTransform(event.target);
             },
         },
     })
     .resizable({
         edges: { left: true, right: true, bottom: true, top: true },
-        ignoreFrom: "button, .wish-card__rotate",
+        ignoreFrom: "button, select, input, a, .wish-card__rotate",
         listeners: {
             move(event) {
                 const el = event.target;
@@ -104,7 +108,6 @@ interact(".wish-card")
         },
     });
 
-
 document.querySelectorAll(".wish-card__rotate").forEach((handle) => {
     handle.addEventListener("pointerdown", (e) => {
         e.stopPropagation();
@@ -129,7 +132,6 @@ document.querySelectorAll(".wish-card__rotate").forEach((handle) => {
         window.addEventListener("pointerup", onUp);
     });
 });
-
 
 let isPanning = false;
 let panStartX = 0;
@@ -169,11 +171,11 @@ document.getElementById("zoom-out").onclick = () => {
     applyStageTransform();
 };
 document.getElementById("zoom-reset").onclick = () => {
-    zoom = 1; panX = 0; panY = 0;
+    zoom = 1;
+    panX = 0;
+    panY = 0;
     applyStageTransform();
 };
-
-
 
 const stepsModal = document.getElementById("steps-modal");
 const stepsList = document.getElementById("modal-steps-list");
@@ -187,7 +189,7 @@ function updateCardProgressUI(cardId, percent) {
         const percentSpan = cardEl.querySelector(".wish-card__percent");
         const bar = cardEl.querySelector(".wish-card__bar");
         if (percentSpan) percentSpan.textContent = percent;
-        if (bar) bar.value = percent;
+        if (bar) bar.style.width = `${percent}%`;
     }
 }
 
@@ -223,6 +225,7 @@ function renderStepItem(step) {
     const delBtn = document.createElement("button");
     delBtn.type = "button";
     delBtn.textContent = "🗑";
+    delBtn.className = "btn btn--danger btn--sm";
     delBtn.onclick = async () => {
         const res = await fetch(`/steps/${step.id}/delete/`, {
             method: "POST",
@@ -299,9 +302,6 @@ addStepForm.addEventListener("submit", async (e) => {
     }
 });
 
-
-
-
 const aiSmartBtn = document.getElementById("ai-smart-btn");
 const aiSmartStatus = document.getElementById("ai-smart-status");
 const aiSmartPreview = document.getElementById("ai-smart-preview");
@@ -309,6 +309,7 @@ const aiSmartPreview = document.getElementById("ai-smart-preview");
 const aiImgBtn = document.getElementById("ai-img-btn");
 const aiImgStatus = document.getElementById("ai-img-status");
 const aiImgResults = document.getElementById("ai-img-results");
+const aiImgMoreBtn = document.getElementById("ai-img-more-btn");
 
 const aiStepsBtn = document.getElementById("ai-steps-btn");
 const aiStepsStatus = document.getElementById("ai-steps-status");
@@ -316,6 +317,7 @@ const aiStepsBox = document.getElementById("ai-steps-box");
 const aiStepsList = document.getElementById("ai-steps-list");
 
 let smartDraft = null;
+let imgStyleIndex = 0;
 
 function resetAiBlocks() {
     aiSmartStatus.textContent = "";
@@ -333,7 +335,6 @@ function resetAiBlocks() {
     imgStyleIndex = 0;
 }
 
-
 aiSmartBtn.onclick = async () => {
     aiSmartBtn.disabled = true;
     aiSmartStatus.textContent = "Улучшаем (~3-5 сек)...";
@@ -347,6 +348,7 @@ aiSmartBtn.onclick = async () => {
         const data = await res.json();
         if (!res.ok) {
             aiSmartStatus.textContent = data.error || "Ошибка ИИ";
+            window.showToast(aiSmartStatus.textContent, "error");
             return;
         }
         smartDraft = data;
@@ -356,6 +358,7 @@ aiSmartBtn.onclick = async () => {
         aiSmartStatus.textContent = "";
     } catch {
         aiSmartStatus.textContent = "Ошибка сети";
+        window.showToast("Ошибка сети при обращении к ИИ", "error");
     } finally {
         aiSmartBtn.disabled = false;
     }
@@ -381,11 +384,9 @@ document.getElementById("ai-smart-apply").onclick = async () => {
         if (cardTitleEl) cardTitleEl.textContent = data.title;
         renderHistory(data.history || []);
         aiSmartPreview.hidden = true;
+        window.showToast("SMART-формулировка применена", "success");
     }
 };
-
-const aiImgMoreBtn = document.getElementById("ai-img-more-btn");
-let imgStyleIndex = 0;
 
 function appendGeneratedImage(dataUrl, targetCardId) {
     const img = document.createElement("img");
@@ -410,6 +411,7 @@ function appendGeneratedImage(dataUrl, targetCardId) {
                 cardImg.hidden = false;
             }
             aiImgStatus.textContent = "Картинка установлена!";
+            window.showToast("Картинка установлена на карточку", "success");
         }
     };
     aiImgResults.appendChild(img);
@@ -457,6 +459,7 @@ aiImgBtn.onclick = async () => {
         aiImgStatus.textContent = "Нажмите на понравившуюся картинку:";
     } catch (err) {
         aiImgStatus.textContent = err.message || "Ошибка сети";
+        window.showToast(aiImgStatus.textContent, "error");
     } finally {
         aiImgBtn.disabled = false;
         aiImgMoreBtn.disabled = false;
@@ -479,12 +482,12 @@ aiImgMoreBtn.onclick = async () => {
         aiImgStatus.textContent = "Нажмите на понравившуюся картинку:";
     } catch (err) {
         aiImgStatus.textContent = err.message || "Ошибка сети";
+        window.showToast(aiImgStatus.textContent, "error");
     } finally {
         aiImgBtn.disabled = false;
         aiImgMoreBtn.disabled = false;
     }
 };
-
 
 async function acceptSuggestedStep(title, dueDate, liElement) {
     const res = await fetch(`/cards/${activeCardId}/steps/create/`, {
@@ -518,6 +521,7 @@ aiStepsBtn.onclick = async () => {
         const data = await res.json();
         if (!res.ok) {
             aiStepsStatus.textContent = data.error || "Ошибка генерации";
+            window.showToast(aiStepsStatus.textContent, "error");
             return;
         }
 
@@ -526,10 +530,12 @@ aiStepsBtn.onclick = async () => {
 
         data.steps.forEach((s) => {
             const li = document.createElement("li");
+            li.className = "card-modal__step-item";
 
             const titleInput = document.createElement("input");
             titleInput.type = "text";
             titleInput.value = s.title;
+            titleInput.className = "card-modal__step-title";
 
             const dateInput = document.createElement("input");
             dateInput.type = "date";
@@ -538,11 +544,13 @@ aiStepsBtn.onclick = async () => {
             const acceptBtn = document.createElement("button");
             acceptBtn.type = "button";
             acceptBtn.textContent = "Принять";
+            acceptBtn.className = "btn btn--primary btn--sm";
             acceptBtn.onclick = () => acceptSuggestedStep(titleInput.value, dateInput.value, li);
 
             const skipBtn = document.createElement("button");
             skipBtn.type = "button";
             skipBtn.textContent = "✕";
+            skipBtn.className = "btn btn--ghost btn--sm";
             skipBtn.onclick = () => {
                 li.remove();
                 if (!aiStepsList.children.length) aiStepsBox.hidden = true;
@@ -553,6 +561,7 @@ aiStepsBtn.onclick = async () => {
         });
     } catch {
         aiStepsStatus.textContent = "Ошибка сети";
+        window.showToast("Ошибка сети при генерации шагов", "error");
     } finally {
         aiStepsBtn.disabled = false;
     }
@@ -564,8 +573,8 @@ document.getElementById("ai-steps-accept-all").onclick = async () => {
         const [titleInput, dateInput] = li.querySelectorAll("input");
         await acceptSuggestedStep(titleInput.value, dateInput.value, li);
     }
+    window.showToast("Все предложенные шаги добавлены", "success");
 };
-
 
 document.getElementById("modal-card-status").onchange = async (e) => {
     const res = await fetch(`/cards/${activeCardId}/status/`, {
@@ -580,12 +589,11 @@ document.getElementById("modal-card-status").onchange = async (e) => {
         const data = await res.json();
         const badge = document.querySelector(`.wish-card[data-id="${activeCardId}"] .wish-card__status`);
         if (badge) {
-            badge.textContent = data.status === "achieved" ? " · 🏆 Достигнута" : "";
+            badge.textContent = data.status === "achieved" ? "🏆 Достигнута" : "";
         }
+        window.showToast("Статус цели обновлён", "success");
     }
 };
-
-
 
 function renderHistory(historyList) {
     const ul = document.getElementById("modal-history-list");
@@ -593,13 +601,16 @@ function renderHistory(historyList) {
     historyList.forEach((h) => {
         const li = document.createElement("li");
         li.className = "card-modal__history-item";
-        li.textContent = `${h.created_at} — ${h.note} `;
+
+        const textSpan = document.createElement("span");
+        textSpan.textContent = `${h.created_at} — ${h.note}`;
+        li.appendChild(textSpan);
 
         if (h.title) {
             const btn = document.createElement("button");
             btn.type = "button";
             btn.textContent = "Откатить";
-            btn.className = "card-modal__history-btn";
+            btn.className = "btn btn--ghost btn--sm";
             btn.onclick = async () => {
                 const res = await fetch(`/cards/${activeCardId}/history/${h.id}/restore/`, {
                     method: "POST",
@@ -612,6 +623,7 @@ function renderHistory(historyList) {
                     const cardTitleEl = document.querySelector(`.wish-card[data-id="${activeCardId}"] .wish-card__title`);
                     if (cardTitleEl) cardTitleEl.textContent = data.title;
                     renderHistory(data.history || []);
+                    window.showToast("Версия цели восстановлена", "success");
                 }
             };
             li.appendChild(btn);
@@ -638,9 +650,13 @@ document.getElementById("modal-save-text-btn").onclick = async () => {
             const titleEl = cardEl.querySelector(".wish-card__title");
             const catEl = cardEl.querySelector(".wish-card__category");
             if (titleEl) titleEl.textContent = data.title;
-            if (catEl) catEl.textContent = data.category_label;
+            if (catEl) {
+                catEl.textContent = data.category_label;
+                catEl.className = `sphere-badge sphere-badge--${data.category} wish-card__category`;
+            }
         }
         renderHistory(data.history || []);
+        window.showToast("Изменения сохранены", "success");
     }
 };
 
@@ -655,10 +671,10 @@ document.getElementById("auto-layout-btn").onclick = () => {
     const cards = Array.from(document.querySelectorAll(".wish-card"));
     cards.sort((a, b) => (a.dataset.category || "").localeCompare(b.dataset.category || ""));
 
-    const cols = 3;
+    const cols = viewport.clientWidth < 768 ? 1 : 3;
     const gap = 30;
-    let x = 40;
-    let y = 40;
+    let x = 24;
+    let y = 24;
     let rowMaxH = 0;
 
     cards.forEach((el, idx) => {
@@ -666,7 +682,7 @@ document.getElementById("auto-layout-btn").onclick = () => {
         const h = parseFloat(el.dataset.h) || 280;
 
         if (idx > 0 && idx % cols === 0) {
-            x = 40;
+            x = 24;
             y += rowMaxH + gap;
             rowMaxH = 0;
         }
@@ -682,11 +698,71 @@ document.getElementById("auto-layout-btn").onclick = () => {
         x += w + gap;
         rowMaxH = Math.max(rowMaxH, h);
     });
+    window.showToast("Карточки выровнены по сферам", "success");
 };
 
+const bgForm = document.getElementById("bg-form");
+const bgType = document.getElementById("bg-type");
+const bgValue = document.getElementById("bg-value");
+const bgColor1 = document.getElementById("bg-color-1");
+const bgColor2 = document.getElementById("bg-color-2");
+const bgColorsWrap = document.getElementById("bg-colors-wrap");
+const bgImageWrap = document.getElementById("bg-image-wrap");
+const bgImageInput = document.getElementById("bg-image");
+const bgPresets = document.getElementById("bg-presets");
 
-document.getElementById("bg-form").onsubmit = async (e) => {
+function syncBgInputsFromValue() {
+    const matches = bgValue.value.match(/#[0-9a-fA-F]{6}/g);
+    if (matches && matches[0]) bgColor1.value = matches[0];
+    if (matches && matches[1]) bgColor2.value = matches[1];
+}
+
+function updateBgPickerUI() {
+    const type = bgType.value;
+    bgColorsWrap.hidden = type === "image";
+    bgPresets.hidden = type === "image";
+    bgColor2.hidden = type !== "gradient";
+    bgImageWrap.hidden = type !== "image";
+
+    if (type === "color") {
+        bgValue.value = bgColor1.value;
+    } else if (type === "gradient") {
+        bgValue.value = `linear-gradient(135deg, ${bgColor1.value} 0%, ${bgColor2.value} 100%)`;
+    }
+}
+
+syncBgInputsFromValue();
+updateBgPickerUI();
+
+bgType.addEventListener("change", () => {
+    updateBgPickerUI();
+    if (bgType.value !== "image") {
+        bgImageInput.value = "";
+        viewport.style.background = bgValue.value;
+    }
+});
+
+[bgColor1, bgColor2].forEach((input) => {
+    input.addEventListener("input", () => {
+        updateBgPickerUI();
+        viewport.style.background = bgValue.value;
+    });
+});
+
+document.querySelectorAll(".bg-preset").forEach((btn) => {
+    btn.addEventListener("click", () => {
+        bgType.value = btn.dataset.type;
+        bgValue.value = btn.dataset.val;
+        syncBgInputsFromValue();
+        updateBgPickerUI();
+        bgImageInput.value = "";
+        bgForm.requestSubmit();
+    });
+});
+
+bgForm.onsubmit = async (e) => {
     e.preventDefault();
+    updateBgPickerUI();
     const mapId = viewport.dataset.mapId;
     const formData = new FormData(e.target);
 
@@ -695,15 +771,50 @@ document.getElementById("bg-form").onsubmit = async (e) => {
         headers: { "X-CSRFToken": csrfToken },
         body: formData,
     });
-    if (res.ok) {
-        const data = await res.json();
-        viewport.style.background = data.background_value;
-        if (data.background_type === "image" && data.background_image_url) {
-            viewport.style.backgroundImage = `url("${data.background_image_url}")`;
-            viewport.style.backgroundSize = "cover";
-            viewport.style.backgroundPosition = "center";
-        } else {
-            viewport.style.backgroundImage = "";
-        }
+    const data = await res.json();
+    if (!res.ok) {
+        window.showToast(data.error || "Не удалось обновить фон", "error");
+        return;
     }
+    viewport.style.background = data.background_value;
+    if (data.background_type === "image" && data.background_image_url) {
+        viewport.style.background = "";
+        viewport.style.backgroundImage = `url("${data.background_image_url}")`;
+        viewport.style.backgroundSize = "cover";
+        viewport.style.backgroundPosition = "center";
+    } else {
+        viewport.style.background = data.background_value;
+    }
+    document.getElementById("bg-details").open = false;
+    window.showToast("Фон карты обновлён", "success");
+    bgImageInput.value = "";
 };
+
+const toggle3dBtn = document.getElementById("toggle-3d-btn");
+
+toggle3dBtn.onclick = () => {
+    const enabled = viewport.classList.toggle("canvas-viewport--3d");
+    toggle3dBtn.setAttribute("aria-pressed", String(enabled));
+    toggle3dBtn.textContent = enabled ? "✨ 3D: ВКЛ" : "✨ 3D: ВЫКЛ";
+};
+
+document.querySelectorAll(".wish-card").forEach((card) => {
+    const inner = card.querySelector(".wish-card__inner");
+    if (!inner) return;
+
+    card.addEventListener("pointermove", (e) => {
+        if (isDraggingCard || !viewport.classList.contains("canvas-viewport--3d")) return;
+        const rect = card.getBoundingClientRect();
+        const px = (e.clientX - rect.left) / rect.width;
+        const py = (e.clientY - rect.top) / rect.height;
+        const rx = (0.5 - py) * 10;
+        const ry = (px - 0.5) * 10;
+        inner.style.setProperty("--mx", `${px * 100}%`);
+        inner.style.setProperty("--my", `${py * 100}%`);
+        inner.style.transform = `perspective(700px) rotateX(${rx}deg) rotateY(${ry}deg)`;
+    });
+
+    card.addEventListener("pointerleave", () => {
+        inner.style.transform = "";
+    });
+});

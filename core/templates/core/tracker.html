@@ -1,77 +1,86 @@
 {% extends "core/base.html" %}
 {% load static %}
 
-{% block title %}Трекер шагов — WishMap{% endblock %}
+{% block title %}Трекер шагов — WishMap AI{% endblock %}
 
 {% block extra_styles %}
     <link rel="stylesheet" href="{% static 'core/css/tracker.css' %}">
 {% endblock %}
 
 {% block content %}
-    <h2>Трекер шагов</h2>
-
-    <div class="tracker-filter">
-        Фильтр:
-        <a href="{% url 'tracker' %}">Все</a> |
-        {% for code, label in status_choices %}
-            <a href="?status={{ code }}">{{ label }}</a>{% if not forloop.last %} | {% endif %}
-        {% endfor %}
+    <div class="tracker-header">
+        <h2>Трекер шагов</h2>
+        <div class="tracker-filter">
+            <a class="tracker-filter__link {% if not status_filter %}tracker-filter__link--active{% endif %}" href="{% url 'tracker' %}">Все</a>
+            {% for code, label in status_choices %}
+                <a class="tracker-filter__link {% if status_filter == code %}tracker-filter__link--active{% endif %}" href="?status={{ code }}">{{ label }}</a>
+            {% endfor %}
+        </div>
     </div>
 
-    <h3>Календарь дедлайнов (перетаскивай задачи по дням)</h3>
-    <div class="tracker-calendar__nav">
-        <a href="?week={{ prev_week }}{% if status_filter %}&status={{ status_filter }}{% endif %}">← Пред. неделя</a> |
-        <a href="{% url 'tracker' %}{% if status_filter %}?status={{ status_filter }}{% endif %}">Текущая неделя</a> |
-        <a href="?week={{ next_week }}{% if status_filter %}&status={{ status_filter }}{% endif %}">След. неделя →</a>
-    </div>
+    <section class="tracker-section glass-card">
+        <div class="tracker-calendar__top">
+            <h3>Календарь дедлайнов</h3>
+            <div class="tracker-calendar__nav">
+                <a class="btn btn--ghost btn--sm" href="?week={{ prev_week }}{% if status_filter %}&status={{ status_filter }}{% endif %}">← Пред.</a>
+                <a class="btn btn--ghost btn--sm" href="{% url 'tracker' %}{% if status_filter %}?status={{ status_filter }}{% endif %}">Сегодня</a>
+                <a class="btn btn--ghost btn--sm" href="?week={{ next_week }}{% if status_filter %}&status={{ status_filter }}{% endif %}">След. →</a>
+            </div>
+        </div>
 
-    <div class="tracker-calendar__grid" id="calendar-root" data-csrf="{{ csrf_token }}">
-        {% for day in week_days %}
-            <div class="tracker-calendar__col {% if day.is_today %}tracker-calendar__col--today{% endif %}">
-                <strong>{{ day.date|date:"D d.m" }}</strong>
-                <div class="tracker-calendar__dropzone calendar-dropzone" data-date="{{ day.iso }}">
-                    {% for step in day.steps %}
-                        <div class="step-chip" draggable="true" data-step-id="{{ step.id }}">
-                            <div>{{ step.title }}</div>
-                            <small>{{ step.card.title }} · {{ step.get_status_display }}</small>
+        <div class="tracker-calendar__scroll">
+            <div class="tracker-calendar__grid" id="calendar-root" data-csrf="{{ csrf_token }}">
+                {% for day in week_days %}
+                    <div class="tracker-calendar__col {% if day.is_today %}tracker-calendar__col--today{% endif %}">
+                        <div class="tracker-calendar__day">{{ day.date|date:"D d.m" }}</div>
+                        <div class="tracker-calendar__dropzone calendar-dropzone" data-date="{{ day.iso }}">
+                            {% for step in day.steps %}
+                                <div class="step-chip" draggable="true" data-step-id="{{ step.id }}">
+                                    <div class="step-chip__title">{{ step.title }}</div>
+                                    <div class="step-chip__meta">{{ step.card.title }} · {{ step.get_status_display }}</div>
+                                </div>
+                            {% endfor %}
                         </div>
-                    {% endfor %}
+                    </div>
+                {% endfor %}
+            </div>
+        </div>
+
+        <h4 class="tracker-unscheduled-title">Без срока (перетащите на день недели)</h4>
+        <div class="tracker-calendar__dropzone tracker-unscheduled calendar-dropzone" data-date="">
+            {% for step in unscheduled_steps %}
+                <div class="step-chip" draggable="true" data-step-id="{{ step.id }}">
+                    <div class="step-chip__title">{{ step.title }}</div>
+                    <div class="step-chip__meta">{{ step.card.title }}</div>
                 </div>
-            </div>
-        {% endfor %}
-    </div>
+            {% endfor %}
+        </div>
+    </section>
 
-    <h4>Без срока (можно перетащить на день в календаре):</h4>
-    <div class="tracker-calendar__dropzone tracker-unscheduled calendar-dropzone" data-date="">
-        {% for step in unscheduled_steps %}
-            <div class="step-chip" draggable="true" data-step-id="{{ step.id }}">
-                <div>{{ step.title }}</div>
-                <small>{{ step.card.title }}</small>
-            </div>
-        {% endfor %}
-    </div>
+    <section class="tracker-section glass-card">
+        <h3>Фокус-список всех шагов</h3>
+        <ul class="tracker-list" id="tracker-list">
+            {% for step in steps %}
+                <li class="tracker-list__item">
+                    <div class="tracker-list__info">
+                        <strong>{{ step.title }}</strong>
+                        <span class="tracker-list__meta">
+                            Цель «<a href="{% url 'map_editor' step.card.wish_map_id %}">{{ step.card.title }}</a>» · {{ step.card.wish_map.title }}
+                            {% if step.due_date %} · до {{ step.due_date|date:"d.m.Y" }}{% endif %}
+                        </span>
+                    </div>
 
-    <hr>
-
-    <h3>Список всех шагов</h3>
-    <ul class="tracker-list" id="tracker-list">
-        {% for step in steps %}
-            <li class="tracker-list__item">
-                <strong>{{ step.title }}</strong> —
-                цель «<a href="{% url 'map_editor' step.card.wish_map_id %}">{{ step.card.title }}</a>»
-                ({{ step.card.wish_map.title }})
-                {% if step.due_date %} · до {{ step.due_date|date:"d.m.Y" }}{% endif %}
-
-                <select class="tracker-status-select" data-step-id="{{ step.id }}">
-                    {% for code, label in status_choices %}
-                        <option value="{{ code }}" {% if step.status == code %}selected{% endif %}>{{ label }}</option>
-                    {% endfor %}
-                </select>
-            </li>
-        {% empty %}
-            <li>Шагов пока нет.</li>
-        {% endfor %}
-    </ul>
+                    <select class="tracker-status-select" data-step-id="{{ step.id }}">
+                        {% for code, label in status_choices %}
+                            <option value="{{ code }}" {% if step.status == code %}selected{% endif %}>{{ label }}</option>
+                        {% endfor %}
+                    </select>
+                </li>
+            {% empty %}
+                <li>Шагов пока нет.</li>
+            {% endfor %}
+        </ul>
+    </section>
 {% endblock %}
 
 {% block extra_scripts %}
@@ -80,11 +89,12 @@
 
     document.querySelectorAll(".tracker-status-select").forEach((sel) => {
         sel.addEventListener("change", async () => {
-            await fetch(`/steps/${sel.dataset.stepId}/update/`, {
+            const res = await fetch(`/steps/${sel.dataset.stepId}/update/`, {
                 method: "POST",
                 headers: { "Content-Type": "application/json", "X-CSRFToken": csrf },
                 body: JSON.stringify({ status: sel.value }),
             });
+            if (res.ok) window.showToast("Статус шага обновлён", "success");
         });
     });
 
@@ -106,11 +116,12 @@
             const newDate = zone.dataset.date;
             draggedChip = null;
 
-            await fetch(`/steps/${stepId}/update/`, {
+            const res = await fetch(`/steps/${stepId}/update/`, {
                 method: "POST",
                 headers: { "Content-Type": "application/json", "X-CSRFToken": csrf },
                 body: JSON.stringify({ due_date: newDate }),
             });
+            if (res.ok) window.showToast("Срок шага перенесён", "success");
         });
     });
 </script>

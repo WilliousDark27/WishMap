@@ -1,55 +1,76 @@
 {% extends "core/base.html" %}
 {% load static l10n %}
 
-{% block title %}{{ wish_map.title }} — WishMap{% endblock %}
+{% block title %}{{ wish_map.title }} — WishMap AI{% endblock %}
 
 {% block extra_styles %}
     <link rel="stylesheet" href="{% static 'core/css/editor.css' %}">
 {% endblock %}
 
 {% block content %}
-    <div class="editor-toolbar">
-        <a href="{% url 'dashboard' %}">← Дашборд</a>
-        <strong>{{ wish_map.title }}</strong>
-        <button type="button" id="zoom-out">−</button>
-        <span id="zoom-label">100%</span>
-        <button type="button" id="zoom-in">+</button>
-        <button type="button" id="zoom-reset">Сбросить вид</button>
+    <div class="editor-toolbar glass-card">
+        <a class="btn btn--ghost btn--sm" href="{% url 'dashboard' %}">← Назад</a>
+        <span class="editor-toolbar__title">{{ wish_map.title }}</span>
 
-        <select id="sphere-filter">
+        <div class="editor-toolbar__zoom">
+            <button class="btn btn--ghost btn--sm" type="button" id="zoom-out">−</button>
+            <span class="editor-toolbar__zoom-label" id="zoom-label">100%</span>
+            <button class="btn btn--ghost btn--sm" type="button" id="zoom-in">+</button>
+            <button class="btn btn--ghost btn--sm" type="button" id="zoom-reset">1:1</button>
+        </div>
+
+        <select class="editor-toolbar__select" id="sphere-filter">
             <option value="">Все сферы</option>
             {% for code, label in spheres %}
                 <option value="{{ code }}">{{ label }}</option>
             {% endfor %}
         </select>
 
-        <button type="button" id="auto-layout-btn">📐 Автокомпоновка</button>
+        <button class="btn btn--ghost btn--sm" type="button" id="auto-layout-btn">📐 Автокомпоновка</button>
+        <button class="btn btn--ghost btn--sm" type="button" id="toggle-3d-btn" aria-pressed="true">✨ 3D: ВКЛ</button>
 
-        <details class="editor-toolbar__bg-details">
-            <summary>🎨 Фон карты</summary>
-            <form id="bg-form" enctype="multipart/form-data">
+        <details class="editor-toolbar__bg-details" id="bg-details">
+            <summary class="btn btn--ghost btn--sm editor-toolbar__bg-summary">🎨 Фон</summary>
+            <form class="editor-toolbar__bg-form" id="bg-form" enctype="multipart/form-data">
                 <select name="background_type" id="bg-type">
                     <option value="color" {% if wish_map.background_type == "color" %}selected{% endif %}>Цвет</option>
                     <option value="gradient" {% if wish_map.background_type == "gradient" %}selected{% endif %}>Градиент</option>
                     <option value="image" {% if wish_map.background_type == "image" %}selected{% endif %}>Изображение</option>
                 </select>
-                <input type="text" name="background_value" id="bg-value" value="{{ wish_map.background_value }}" placeholder="#FAFAFD или linear-gradient(...)">
-                <input type="file" name="background_image" id="bg-image" accept="image/*">
-                <button type="submit">Применить фон</button>
+
+                <input type="hidden" name="background_value" id="bg-value" value="{{ wish_map.background_value }}">
+
+                <div class="bg-picker__colors" id="bg-colors-wrap">
+                    <input class="bg-picker__color" type="color" id="bg-color-1" value="#FAFAFD" title="Основной цвет">
+                    <input class="bg-picker__color" type="color" id="bg-color-2" value="#FFE4E6" title="Второй цвет градиента">
+                </div>
+
+                <div class="bg-picker__presets" id="bg-presets">
+                    <button class="bg-preset" type="button" data-type="color" data-val="#FAFAFD" title="Светлый"></button>
+                    <button class="bg-preset bg-preset--rose" type="button" data-type="gradient" data-val="linear-gradient(135deg, #FFF1F2 0%, #FFE4E6 100%)" title="Розовый"></button>
+                    <button class="bg-preset bg-preset--sky" type="button" data-type="gradient" data-val="linear-gradient(135deg, #EEF2FF 0%, #E0F2FE 100%)" title="Небесный"></button>
+                    <button class="bg-preset bg-preset--sunset" type="button" data-type="gradient" data-val="linear-gradient(135deg, #FEF3C7 0%, #FCE7F3 100%)" title="Тёплый"></button>
+                </div>
+
+                <div id="bg-image-wrap" hidden>
+                    <input type="file" name="background_image" id="bg-image" accept="image/*">
+                </div>
+
+                <button class="btn btn--primary btn--sm" type="submit">Применить</button>
             </form>
         </details>
     </div>
 
-    <details class="editor-add-panel">
-        <summary>+ Добавить элемент на карту</summary>
-        <form method="post" action="{% url 'create_card' wish_map.id %}" enctype="multipart/form-data">
+    <details class="editor-add-panel glass-card">
+        <summary class="btn btn--primary btn--sm editor-add-panel__summary">+ Добавить элемент на карту</summary>
+        <form class="editor-add-form" method="post" action="{% url 'create_card' wish_map.id %}" enctype="multipart/form-data">
             {% csrf_token %}
             {{ card_form.as_p }}
-            <button type="submit">Добавить</button>
+            <button class="btn btn--primary editor-add-form__submit" type="submit">Добавить на холст</button>
         </form>
     </details>
 
-    <div class="canvas-viewport"
+    <div class="canvas-viewport canvas-viewport--3d"
          id="canvas-viewport"
          data-map-id="{{ wish_map.id }}"
          data-csrf="{{ csrf_token }}"
@@ -71,41 +92,47 @@
 
                     <div class="wish-card__rotate" title="Потяни, чтобы повернуть">↻</div>
 
-                    {% if card.element_type != "text" %}
-                        <img class="wish-card__img"
-                             src="{% if card.image %}{{ card.image.url }}{% endif %}"
-                             alt="{{ card.title }}"
-                             {% if not card.image %}hidden{% endif %}>
-                    {% endif %}
-
-                    <div>
-                        {% if card.element_type != "photo" %}
-                            <strong class="wish-card__title">{{ card.title }}</strong>
+                    <div class="wish-card__inner">
+                        {% if card.element_type != "text" %}
+                            <img class="wish-card__img"
+                                 src="{% if card.image %}{{ card.image.url }}{% endif %}"
+                                 alt="{{ card.title }}"
+                                 {% if not card.image %}hidden{% endif %}>
                         {% endif %}
 
-                        {% if card.element_type == "text" and card.description %}
-                            <p>{{ card.description }}</p>
-                        {% endif %}
+                        <div class="wish-card__body">
+                            {% if card.element_type != "photo" %}
+                                <strong class="wish-card__title">{{ card.title }}</strong>
+                            {% endif %}
 
-                        {% if card.element_type == "goal" %}
-                            <div>
-                                <small>
-                                    <span class="wish-card__category">{{ card.get_category_display }}</span> ·
-                                    <span class="wish-card__percent">{{ card.progress_percent }}</span>%
-                                    <span class="wish-card__status">
-                                        {% if card.status == "achieved" %} · 🏆 Достигнута{% endif %}
-                                    </span>
-                                </small>
-                            </div>
-                            <progress class="wish-card__bar" value="{{ card.progress_percent }}" max="100"></progress>
-                            <button type="button" class="wish-card__steps-btn">Шаги и ИИ</button>
-                        {% endif %}
+                            {% if card.element_type == "text" and card.description %}
+                                <p class="wish-card__text-desc">{{ card.description }}</p>
+                            {% endif %}
+
+                            {% if card.element_type == "goal" %}
+                                <div class="wish-card__meta">
+                                    <span class="sphere-badge sphere-badge--{{ card.category }} wish-card__category">{{ card.get_category_display }}</span>
+                                    <span class="wish-card__percent-wrap"><span class="wish-card__percent">{{ card.progress_percent }}</span>%</span>
+                                </div>
+                                <span class="wish-card__status">
+                                    {% if card.status == "achieved" %}🏆 Достигнута{% endif %}
+                                </span>
+                                <div class="progress-track">
+                                    <div class="progress-track__fill wish-card__bar" data-progress="{{ card.progress_percent }}"></div>
+                                </div>
+                            {% endif %}
+                        </div>
+
+                        <div class="wish-card__actions">
+                            {% if card.element_type == "goal" %}
+                                <button class="btn btn--primary btn--sm wish-card__steps-btn" type="button">Открыть</button>
+                            {% endif %}
+                            <form class="inline-form" method="post" action="{% url 'delete_card' card.id %}">
+                                {% csrf_token %}
+                                <button class="btn btn--danger btn--sm" type="submit">✕</button>
+                            </form>
+                        </div>
                     </div>
-
-                    <form method="post" action="{% url 'delete_card' card.id %}">
-                        {% csrf_token %}
-                        <button class="wish-card__delete-btn" type="submit">Удалить</button>
-                    </form>
                 </div>
             {% endfor %}
         </div>
@@ -114,76 +141,86 @@
     <dialog class="card-modal" id="steps-modal">
         <div class="card-modal__header">
             <h3 class="card-modal__title">Редактирование цели</h3>
-            <button type="button" id="modal-close-btn">✕</button>
+            <button class="btn btn--ghost btn--sm" type="button" id="modal-close-btn">✕</button>
         </div>
 
-        <div class="card-modal__edit-group">
-            <input type="text" id="modal-edit-title" placeholder="Название цели">
-            <textarea id="modal-edit-desc" rows="3" placeholder="Описание цели"></textarea>
-            <select id="modal-edit-category">
-                {% for code, label in spheres %}
-                    <option value="{{ code }}">{{ label }}</option>
-                {% endfor %}
-            </select>
-            <button type="button" id="modal-save-text-btn">Сохранить изменения</button>
-        </div>
+        <div class="card-modal__grid">
+            <div class="card-modal__col">
+                <div class="card-modal__section">
+                    <div class="card-modal__edit-group">
+                        <input type="text" id="modal-edit-title" placeholder="Название цели">
+                        <textarea id="modal-edit-desc" rows="3" placeholder="Описание цели"></textarea>
+                        <div class="card-modal__row">
+                            <select id="modal-edit-category">
+                                {% for code, label in spheres %}
+                                    <option value="{{ code }}">{{ label }}</option>
+                                {% endfor %}
+                            </select>
+                            <select id="modal-card-status">
+                                <option value="active">Активна</option>
+                                <option value="achieved">Достигнута</option>
+                            </select>
+                        </div>
+                        <button class="btn btn--primary btn--sm" type="button" id="modal-save-text-btn">Сохранить изменения</button>
+                    </div>
+                </div>
 
-        <p>
-            Статус цели:
-            <select id="modal-card-status">
-                <option value="active">Активна</option>
-                <option value="achieved">Достигнута</option>
-            </select>
-        </p>
+                <div class="card-modal__section">
+                    <div class="card-modal__row">
+                        <button class="btn btn--ghost btn--sm" type="button" id="ai-smart-btn">✨ Улучшить по SMART</button>
+                        <span class="card-modal__status-text" id="ai-smart-status"></span>
+                    </div>
+                    <div class="card-modal__ai-preview" id="ai-smart-preview" hidden>
+                        <p><strong id="ai-smart-title"></strong></p>
+                        <p id="ai-smart-desc"></p>
+                        <div class="card-modal__row">
+                            <button class="btn btn--primary btn--sm" type="button" id="ai-smart-apply">Применить</button>
+                            <button class="btn btn--ghost btn--sm" type="button" id="ai-smart-cancel">Отмена</button>
+                        </div>
+                    </div>
+                </div>
 
-        <div>
-            <button type="button" id="ai-smart-btn">✨ Улучшить по SMART</button>
-            <span id="ai-smart-status"></span>
-            <div id="ai-smart-preview" hidden>
-                <p><strong id="ai-smart-title"></strong></p>
-                <p id="ai-smart-desc"></p>
-                <button type="button" id="ai-smart-apply">Применить</button>
-                <button type="button" id="ai-smart-cancel">Отмена</button>
+                <div class="card-modal__section">
+                    <div class="card-modal__row">
+                        <button class="btn btn--ghost btn--sm" type="button" id="ai-img-btn">🎨 Сгенерировать картинки</button>
+                        <span class="card-modal__status-text" id="ai-img-status"></span>
+                    </div>
+                    <div class="card-modal__ai-images" id="ai-img-results"></div>
+                    <button class="btn btn--ghost btn--sm" type="button" id="ai-img-more-btn" hidden>+ Сгенерировать ещё</button>
+                </div>    
             </div>
-        </div>
+            
+            <div class="card-modal__col">
+                <div class="card-modal__section">
+                    <div class="card-modal__row">
+                        <h4>Шаги к цели · <span id="modal-progress">0</span>%</h4>
+                        <button class="btn btn--ghost btn--sm" type="button" id="ai-steps-btn">✨ Предложить шаги</button>
+                        <span class="card-modal__status-text" id="ai-steps-status"></span>
+                    </div>
 
-        <hr>
+                    <div class="card-modal__ai-preview" id="ai-steps-box" hidden>
+                        <p><strong>Предложенные шаги:</strong></p>
+                        <ul class="card-modal__ai-steps-list" id="ai-steps-list"></ul>
+                        <button class="btn btn--primary btn--sm" type="button" id="ai-steps-accept-all">Принять все</button>
+                    </div>
 
-        <div>
-            <button type="button" id="ai-img-btn">🎨 Сгенерировать картинки</button>
-            <span id="ai-img-status"></span>
-            <div id="ai-img-results"></div>
-            <button type="button" id="ai-img-more-btn" hidden>+ Сгенерировать ещё</button>
-        </div>
+                    <ul class="card-modal__steps-list" id="modal-steps-list"></ul>
 
-        <hr>
+                    <form class="card-modal__add-step-form" id="add-step-form">
+                        <input class="card-modal__add-step-input" type="text" id="new-step-title" placeholder="Новый шаг..." required>
+                        <input type="date" id="new-step-date">
+                        <button class="btn btn--primary btn--sm" type="submit">Добавить</button>
+                    </form>
+                </div>
 
-        <div>
-            <button type="button" id="ai-steps-btn">✨ Предложить шаги (ИИ)</button>
-            <span id="ai-steps-status"></span>
-            <div id="ai-steps-box" hidden>
-                <p><strong>Предложенные шаги:</strong></p>
-                <ul id="ai-steps-list"></ul>
-                <button type="button" id="ai-steps-accept-all">Принять все</button>
+                <details class="card-modal__section">
+                    <summary>📜 История версий и событий</summary>
+                    <ul class="card-modal__history-list" id="modal-history-list"></ul>
+                </details>     
             </div>
+               
         </div>
-
-        <hr>
-        <p>Прогресс: <strong><span id="modal-progress">0</span>%</strong></p>
-
-        <ul class="card-modal__steps-list" id="modal-steps-list"></ul>
-
-        <form class="card-modal__add-step-form" id="add-step-form">
-            <input class="card-modal__add-step-input" type="text" id="new-step-title" placeholder="Новый шаг..." required>
-            <input type="date" id="new-step-date">
-            <button type="submit">Добавить</button>
-        </form>
-
-        <hr>
-        <details>
-            <summary>📜 История версий и событий</summary>
-            <ul id="modal-history-list"></ul>
-        </details>
+        
     </dialog>
 {% endblock %}
 

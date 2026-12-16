@@ -304,6 +304,36 @@ textarea {
     transition: border-color var(--transition-fast), box-shadow var(--transition-fast), background var(--transition-fast);
 }
 
+input[type="file"] {
+    padding: 6px;
+    font-size: 13px;
+    color: var(--text-secondary);
+}
+
+input[type="file"]::file-selector-button {
+    padding: 7px 14px;
+    margin-right: 12px;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border-medium);
+    background: var(--bg-subtle);
+    font-family: var(--font-body);
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text-primary);
+    cursor: pointer;
+    transition: background var(--transition-fast), border-color var(--transition-fast), transform var(--transition-fast);
+}
+
+input[type="file"]::file-selector-button:hover {
+    background: rgba(225, 29, 72, 0.08);
+    border-color: var(--accent-red);
+    color: var(--accent-red);
+}
+
+input[type="file"]::file-selector-button:active {
+    transform: scale(0.98);
+}
+
 input:hover,
 select:hover,
 textarea:hover {
